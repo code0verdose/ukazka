@@ -1,7 +1,7 @@
 ---
 id: STORY-007-03
 epic: EPIC-007
-status: in-progress        # backlog|ready|in-progress|review|done
+status: in-progress
 blocked: false
 priority: should
 estimate: M

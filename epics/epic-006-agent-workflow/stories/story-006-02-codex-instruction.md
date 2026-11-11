@@ -1,7 +1,7 @@
 ---
 id: STORY-006-02
 epic: EPIC-006
-status: in-progress        # backlog|ready|in-progress|review|done
+status: in-progress
 blocked: false
 priority: must
 estimate: S

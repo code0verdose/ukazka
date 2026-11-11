@@ -1,7 +1,7 @@
 ---
 id: STORY-001-04
 epic: EPIC-001
-status: done        # backlog|ready|in-progress|review|done
+status: done
 blocked: false
 priority: should
 estimate: S
