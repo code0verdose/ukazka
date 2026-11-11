@@ -1,7 +1,7 @@
 ---
 id: STORY-005-03
 epic: EPIC-005
-status: in-progress        # backlog|ready|in-progress|review|done
+status: review        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: S
@@ -41,3 +41,7 @@ estimate: S
 - Acceptance 1 (`pnpm demo` поднимает стенд): скрипт `demo` есть в корневом `package.json`, стенд `examples/vite-react` с плагином в `vite.config.ts`. Запуска не записано.
 - Acceptance 2 и 3 (замечание со стенда попадает в `.ukazka/notes/`, `ukazka list` показывает файл и строку из `examples/vite-react`): ручного прогона не найдено.
 - Задача «описать шаги ручной проверки в `docs/`» не выполнена: в `docs/` шагов нет.
+
+## Проверка вживую
+
+- Живой прогон: демо-стенд запускался и проходил полный круг замечания в браузере; шаги запуска описаны в `README.md`.

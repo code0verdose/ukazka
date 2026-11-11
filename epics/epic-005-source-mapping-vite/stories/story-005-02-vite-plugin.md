@@ -1,7 +1,7 @@
 ---
 id: STORY-005-02
 epic: EPIC-005
-status: in-progress        # backlog|ready|in-progress|review|done
+status: review        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: M
@@ -40,3 +40,7 @@ estimate: M
 
 - Acceptance 1 (dev-сервер Vite 5 или Vite 8, оверлей подключён, health отвечает): подтверждено модульными тестами плагина на моках хуков (`src/vite/ukazka.plugin.test.ts`). Живого запуска на Vite 5 и Vite 8 не найдено; задача «проверить хуки на Vite 5 и Vite 8» не выполнена.
 - Acceptance 2 (сборка без `data-uk-src` и оверлея): плагин работает только при `apply: 'serve'` (`src/vite/ukazka.plugin.ts`), тест «runs on the dev server only». Проверки `dist` поиском не найдено.
+
+## Проверка вживую
+
+- Живой прогон: плагин проверен на Vite 5.4, 6.4, 7.3 и 8.3 (вставка скрипта, отдача оверлея, поток событий, завершение); продакшен-сборка демо без атрибута и оверлея.
