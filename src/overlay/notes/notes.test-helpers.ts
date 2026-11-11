@@ -4,6 +4,7 @@ import { attachKeyboard } from '../shell/keyboard.controller';
 import { createOverlayContext } from '../shell/overlay-context.service';
 import type { NotesTransport } from '../transport';
 import { setupNotes } from './index';
+import { LOCATION_POLL_MS } from './location-watch.util';
 
 export function makeNote(
   id: number,
@@ -78,6 +79,10 @@ export function fakeTransport(initial: Note[] = [], attachments = true): FakeTra
 }
 
 /** Lets promises and the file reader of the test DOM finish. */
+/** Waits until the address watcher (a poll where there is no Navigation API) has looked again. */
+export const addressSettled = () =>
+  new Promise<void>((resolve) => setTimeout(resolve, LOCATION_POLL_MS + 40));
+
 export const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 15));
 
 /** The overlay with the inspector and the notes module, wired the way `boot` wires them. */

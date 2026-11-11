@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Note } from '../../shared';
 import { NotesTransportError } from '../transport';
 import { createNotesStore, type NotesStore } from './notes.store';
-import { fakeTransport, makeNote, tick } from './notes.test-helpers';
+import { addressSettled, fakeTransport, makeNote, tick } from './notes.test-helpers';
 
 let current: NotesStore | null = null;
 
@@ -128,8 +128,10 @@ describe('page', () => {
     await tick();
     expect(notes.store.get().path).toBe('/a');
     history.pushState({}, '', '/b');
+    await addressSettled();
     expect(notes.store.get().path).toBe('/b');
     history.replaceState({}, '', '/c');
+    await addressSettled();
     expect(notes.store.get().path).toBe('/c');
     window.dispatchEvent(new PopStateEvent('popstate'));
     expect(notes.store.get().path).toBe(location.pathname);

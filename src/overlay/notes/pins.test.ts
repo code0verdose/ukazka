@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { frame, setRect } from '../inspect/inspect.test-helpers';
 import { NOTES_STRINGS } from './notes.strings.constant';
 import {
+  addressSettled,
   type FakeTransport,
   fakeTransport,
   makeNote,
@@ -69,6 +70,7 @@ describe('which pins are drawn', () => {
   it('follows the address of the page without a reload', async () => {
     await start();
     history.pushState({}, '', '/other');
+    await addressSettled();
     await frame();
     expect(pins().map((p) => p.dataset.status)).toEqual(['question']);
   });

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fakeTransport, makeNote, mountNotes, tick } from './notes.test-helpers';
+import { addressSettled, fakeTransport, makeNote, mountNotes, tick } from './notes.test-helpers';
 
 let bundle: ReturnType<typeof mountNotes>;
 
@@ -28,6 +28,7 @@ describe('badge', () => {
     expect(bundle.badge.get()).toEqual({ count: 2, review: true });
 
     history.pushState({}, '', '/other');
+    await addressSettled();
     expect(bundle.badge.get()).toEqual({ count: 1, review: true });
 
     transport.emit({
