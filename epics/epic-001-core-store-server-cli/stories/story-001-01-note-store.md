@@ -13,21 +13,26 @@ estimate: M
 
 ## Acceptance (Given/When/Then)
 
-- **Given** _TODO_ **When** _TODO_ **Then** _TODO_
+- **Given** папка проекта без `.ukazka/` **When** обработчик создаёт первое замечание **Then** появляется `.ukazka/notes/0001.json`, а `.ukazka/.gitignore` содержит `*`.
+- **Given** в `.ukazka/notes/` лежат `0001.json` и `0003.json` **When** создаётся новое замечание **Then** ему присваивается id `4` и файл `0004.json`.
+- **Given** в `notes/` есть битый JSON или чужой файл **When** хранилище читает все замечания **Then** такой файл пропускается с предупреждением, остальные читаются.
+- **Given** запись замечания прервана **When** процесс падает во время записи **Then** в `notes/` не остаётся частично записанного файла: запись идёт во временный файл рядом и затем через `rename`.
 
 ## Задачи
 
-- [ ] _TODO_
+- [ ] Тесты первыми: id начинается с 1, следующий id после максимального, коллизия `wx` даёт повтор со следующим номером.
+- [ ] Реализовать `src/core/note.repository.ts`: чтение и запись `notes/<id>.json`.
+- [ ] Реализовать атомарную запись: временный файл рядом и `rename`.
+- [ ] Тест и реализация: битый или чужой файл пропускается с предупреждением.
+- [ ] Создавать `.ukazka/` с `.gitignore` (`*`) и папками `notes/`, `attachments/`.
 
 ## Definition of Done
 
 - [ ] Тесты написаны первыми (TDD), проходят, изменённый код покрыт (строки + ветки)
-- [ ] Commit-гейт зелёный (test-coverage, security-auditor, db-reviewer при изменении схемы, production-readiness, commit-hygiene)
+- [ ] Commit-гейт зелёный (test-coverage, security-auditor, production-readiness, commit-hygiene)
 - [ ] Документация обновлена (docs/)
-- [ ] a11y-проверка (для UI-историй): клавиатура, фокус, семантика/ARIA
-- [ ] i18n: строки вынесены в ключи, хардкода нет (для UI-историй)
 
 ## Ссылки
 
 - Эпик: [EPIC-001](../epic.md)
-- Документация: _TODO_
+- Документация: [Архитектура, раздел 4 «Хранилище»](../../../docs/architecture/overview.md), [ADR-0001](../../../docs/architecture/adr/0001-overlay-file-store-cli.md), [Словарь терминов](../../../docs/product/glossary.md)

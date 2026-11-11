@@ -13,16 +13,22 @@ estimate: S
 
 ## Acceptance (Given/When/Then)
 
-- **Given** _TODO_ **When** _TODO_ **Then** _TODO_
+- **Given** замечание к элементу и вызвано действие «снимок» **When** `captureVisibleTab` отдаёт картинку **Then** картинка обрезана по прямоугольнику якоря и сохранена вложением к замечанию.
+- **Given** снимок прикреплён к замечанию **When** агент выполняет `ukazka show <id>` **Then** в выводе есть абсолютный путь к вложению.
+- **Given** оверлей работает в библиотеке без расширения **When** открыт комментарий **Then** кнопки снимка нет.
 
 ## Задачи
 
-- [ ] _TODO_
+- [ ] Тест первым: прямоугольник обрезки вычисляется из `rect` якоря с учётом плотности пикселей.
+- [ ] Реализовать снимок через `chrome.tabs.captureVisibleTab` в service worker.
+- [ ] Сохранять снимок как вложение с лимитом 8 МБ.
+- [ ] Показывать кнопку снимка только при `capabilities.screenshot`.
+- [ ] Проверить, что `ukazka show` печатает путь вложения.
 
 ## Definition of Done
 
 - [ ] Тесты написаны первыми (TDD), проходят, изменённый код покрыт (строки + ветки)
-- [ ] Commit-гейт зелёный (test-coverage, security-auditor, db-reviewer при изменении схемы, production-readiness, commit-hygiene)
+- [ ] Commit-гейт зелёный (test-coverage, security-auditor, production-readiness, commit-hygiene)
 - [ ] Документация обновлена (docs/)
 - [ ] a11y-проверка (для UI-историй): клавиатура, фокус, семантика/ARIA
 - [ ] i18n: строки вынесены в ключи, хардкода нет (для UI-историй)
@@ -30,4 +36,4 @@ estimate: S
 ## Ссылки
 
 - Эпик: [EPIC-008](../epic.md)
-- Документация: _TODO_
+- Документация: [ADR-0004, пункт 5](../../../docs/architecture/adr/0004-browser-extension.md), [Архитектура, разделы 3 «Модель данных» и 8 «Транспорты»](../../../docs/architecture/overview.md)

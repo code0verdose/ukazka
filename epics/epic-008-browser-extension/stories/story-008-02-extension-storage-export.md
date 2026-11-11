@@ -13,21 +13,26 @@ estimate: M
 
 ## Acceptance (Given/When/Then)
 
-- **Given** _TODO_ **When** _TODO_ **Then** _TODO_
+- **Given** расширение без проекта и без `ukazka serve` **When** разработчик создаёт замечание **Then** оно лежит в хранилище расширения.
+- **Given** в хранилище есть замечания **When** разработчик нажимает «скопировать для агента» **Then** в буфер попадает markdown с замечаниями.
+- **Given** разработчик выгрузил JSON-экспорт **When** в проекте запускается `ukazka import` с этим файлом **Then** замечания попадают в `.ukazka/notes/` проекта.
+- **Given** файл экспорта повреждён **When** запускается `ukazka import` **Then** команда завершается с ошибкой и ничего не записывает.
 
 ## Задачи
 
-- [ ] _TODO_
+- [ ] Тесты первыми: сохранение и чтение замечаний в хранилище расширения.
+- [ ] Формировать markdown для кнопки «скопировать для агента» по тому же составу полей, что вывод `ukazka show`.
+- [ ] Реализовать экспорт JSON в расширении.
+- [ ] Добавить команду `ukazka import` в CLI.
+- [ ] Тест: битый JSON отклоняется без записи.
 
 ## Definition of Done
 
 - [ ] Тесты написаны первыми (TDD), проходят, изменённый код покрыт (строки + ветки)
-- [ ] Commit-гейт зелёный (test-coverage, security-auditor, db-reviewer при изменении схемы, production-readiness, commit-hygiene)
+- [ ] Commit-гейт зелёный (test-coverage, security-auditor, production-readiness, commit-hygiene)
 - [ ] Документация обновлена (docs/)
-- [ ] a11y-проверка (для UI-историй): клавиатура, фокус, семантика/ARIA
-- [ ] i18n: строки вынесены в ключи, хардкода нет (для UI-историй)
 
 ## Ссылки
 
 - Эпик: [EPIC-008](../epic.md)
-- Документация: _TODO_
+- Документация: [ADR-0004, пункт 4](../../../docs/architecture/adr/0004-browser-extension.md), [Архитектура, раздел 6 «CLI»](../../../docs/architecture/overview.md)

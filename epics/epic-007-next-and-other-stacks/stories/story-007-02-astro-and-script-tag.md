@@ -13,21 +13,25 @@ estimate: M
 
 ## Acceptance (Given/When/Then)
 
-- **Given** _TODO_ **When** _TODO_ **Then** _TODO_
+- **Given** Astro-проект в dev-режиме **When** элемент отрисован **Then** место в коде берётся из `data-astro-source-file` и `data-astro-source-loc`.
+- **Given** страница подключает оверлей тегом `<script>` с адресом отдельного сервера `ukazka serve` **When** страница загружена **Then** оверлей работает, а данные идут через HTTP-транспорт.
+- **Given** страница на любом стеке без плагина **When** `ukazka serve` запущен **Then** полный круг замечания проходит.
 
 ## Задачи
 
-- [ ] _TODO_
+- [ ] Тесты первыми: чтение `data-astro-source-file` и `data-astro-source-loc` как места в коде.
+- [ ] Реализовать чтение атрибутов Astro при построении якоря.
+- [ ] Отдавать `overlay.js` отдельным сервером; адрес обработчика брать из `src` тега.
+- [ ] Проверить на Astro-стенде, что место в коде берётся из атрибутов Astro.
+- [ ] Проверить на странице без плагина полный круг замечания.
 
 ## Definition of Done
 
 - [ ] Тесты написаны первыми (TDD), проходят, изменённый код покрыт (строки + ветки)
-- [ ] Commit-гейт зелёный (test-coverage, security-auditor, db-reviewer при изменении схемы, production-readiness, commit-hygiene)
+- [ ] Commit-гейт зелёный (test-coverage, security-auditor, production-readiness, commit-hygiene)
 - [ ] Документация обновлена (docs/)
-- [ ] a11y-проверка (для UI-историй): клавиатура, фокус, семантика/ARIA
-- [ ] i18n: строки вынесены в ключи, хардкода нет (для UI-историй)
 
 ## Ссылки
 
 - Эпик: [EPIC-007](../epic.md)
-- Документация: _TODO_
+- Документация: [Архитектура, разделы 7 «Привязка к исходникам» и 8 «Транспорты»](../../../docs/architecture/overview.md), [PRD, раздел «Скоуп»](../../../docs/product/prd.md)

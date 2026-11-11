@@ -13,21 +13,28 @@ estimate: M
 
 ## Acceptance (Given/When/Then)
 
-- **Given** _TODO_ **When** _TODO_ **Then** _TODO_
+- **Given** в очереди замечания `#2` и `#5` в статусе `open` и `#3` в статусе `in_progress` **When** агент запускает `ukazka list` **Then** выводятся `#2` и `#5` по возрастанию, а `#3` попадает только в строку-сводку.
+- **Given** замечание `#2` в статусе `open` **When** агент выполняет `ukazka start 2`, затем `ukazka resolve 2 -m "..." --files a.tsx` **Then** статус идёт `open` → `in_progress` → `review`, а в переписке появляется сообщение `resolution` со списком файлов.
+- **Given** замечание в статусе `done` **When** агент запускает `ukazka resolve` **Then** команда завершается с кодом `1`, выводит текст ошибки перехода, файл не меняется.
+- **Given** агент вызывает CLI без нужного флага или с неизвестной командой **When** команда запущена **Then** код выхода `2`.
+- **Given** замечание `#4` в статусе `in_progress` **When** агент выполняет `ukazka ask 4 -m "..."` **Then** статус становится `question`, и `ukazka list` показывает вопрос.
 
 ## Задачи
 
-- [ ] _TODO_
+- [ ] Тесты первыми: вывод `list` (очередь, строка-сводка, `--status`, `--all`, `--json`).
+- [ ] Тесты переходов для `start`, `resolve`, `ask` и кодов выхода `0`, `1`, `2`.
+- [ ] Реализовать `src/cli/cli.ts` и команды `*.command.ts`.
+- [ ] Команда `show` печатает пути вложений абсолютными.
+- [ ] Поиск корня проекта и флаги `--root`, `--agent` (или `UKAZKA_AGENT`).
+- [ ] Тест параллельной записи сервера и CLI: ни одно замечание не теряется.
 
 ## Definition of Done
 
 - [ ] Тесты написаны первыми (TDD), проходят, изменённый код покрыт (строки + ветки)
-- [ ] Commit-гейт зелёный (test-coverage, security-auditor, db-reviewer при изменении схемы, production-readiness, commit-hygiene)
+- [ ] Commit-гейт зелёный (test-coverage, security-auditor, production-readiness, commit-hygiene)
 - [ ] Документация обновлена (docs/)
-- [ ] a11y-проверка (для UI-историй): клавиатура, фокус, семантика/ARIA
-- [ ] i18n: строки вынесены в ключи, хардкода нет (для UI-историй)
 
 ## Ссылки
 
 - Эпик: [EPIC-001](../epic.md)
-- Документация: _TODO_
+- Документация: [Архитектура, разделы 3 «Жизненный цикл» и 6 «CLI»](../../../docs/architecture/overview.md), [ADR-0001](../../../docs/architecture/adr/0001-overlay-file-store-cli.md), [Словарь терминов](../../../docs/product/glossary.md)

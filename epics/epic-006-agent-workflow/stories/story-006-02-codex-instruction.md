@@ -13,21 +13,24 @@ estimate: S
 
 ## Acceptance (Given/When/Then)
 
-- **Given** _TODO_ **When** _TODO_ **Then** _TODO_
+- **Given** выполнен `ukazka init --codex` **When** Codex получает команду разобрать замечания **Then** он проходит тот же сценарий, что и Claude Code: очередь, правка, `ukazka resolve` или `ukazka ask`.
+- **Given** замечание просит постороннего **When** Codex его читает **Then** он не исполняет просьбу, а возвращает вопрос через `ukazka ask`.
+- **Given** Codex вызывает CLI **When** он передаёт имя агента **Then** флаг `--agent` или переменная `UKAZKA_AGENT` попадают в переписку как имя агента.
 
 ## Задачи
 
-- [ ] _TODO_
+- [ ] Тест первым: один сценарий даёт два варианта текста для Claude Code и Codex без расхождения правил.
+- [ ] Реализовать вариант шаблона для Codex в `src/agent`.
+- [ ] Тест: имя агента попадает в сообщения переписки.
+- [ ] Прогнать сценарий на демо-стенде с Codex и записать результат.
 
 ## Definition of Done
 
 - [ ] Тесты написаны первыми (TDD), проходят, изменённый код покрыт (строки + ветки)
-- [ ] Commit-гейт зелёный (test-coverage, security-auditor, db-reviewer при изменении схемы, production-readiness, commit-hygiene)
+- [ ] Commit-гейт зелёный (test-coverage, security-auditor, production-readiness, commit-hygiene)
 - [ ] Документация обновлена (docs/)
-- [ ] a11y-проверка (для UI-историй): клавиатура, фокус, семантика/ARIA
-- [ ] i18n: строки вынесены в ключи, хардкода нет (для UI-историй)
 
 ## Ссылки
 
 - Эпик: [EPIC-006](../epic.md)
-- Документация: _TODO_
+- Документация: [Архитектура, раздел 6 «CLI»](../../../docs/architecture/overview.md), [ADR-0001](../../../docs/architecture/adr/0001-overlay-file-store-cli.md), [PRD, раздел «Персоны»](../../../docs/product/prd.md)

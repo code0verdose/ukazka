@@ -13,16 +13,23 @@ estimate: M
 
 ## Acceptance (Given/When/Then)
 
-- **Given** _TODO_ **When** _TODO_ **Then** _TODO_
+- **Given** элемент с `data-uk-src="src/pages/pricing/ui/plan-card.component.tsx:42:7"` **When** строится якорь **Then** `source` содержит файл, строку и колонку, путь от корня проекта с прямыми слэшами.
+- **Given** элемент из библиотеки без атрибута **When** строится якорь **Then** `components` содержит цепочку React-компонентов из fiber, ближайший первым, а `sourceNearest` даёт ближайшего предка с атрибутом и число шагов до него.
+- **Given** выбранный элемент **When** якорь собран **Then** в нём есть `selector`, `path`, `tag`, `text` до 160 знаков, `attrs` (`src`, `alt`, `href`, `name`, `type`, `placeholder`), `rect` и ключевые стили.
+- **Given** несколько элементов в `map` с одинаковым `data-uk-src` **When** строится якорь **Then** `sourceIndex` даёт порядковый номер элемента среди них.
 
 ## Задачи
 
-- [ ] _TODO_
+- [ ] Тесты первыми: `source`, `sourceNearest` с числом шагов, `sourceIndex`, обрезка `text` до 160 знаков.
+- [ ] Реализовать `src/overlay/anchor/anchor.util.ts`; экспорты `src/overlay/anchor/index.ts` сохранить без изменения сигнатур.
+- [ ] Читать цепочку компонентов из `__reactFiber$…` на DOM-узле.
+- [ ] Строить `selector` и тестом проверять, что он уникален в документе.
+- [ ] Снимать ключевые вычисленные стили: display, position, размеры, отступы, gap, шрифт, цвета, скругление.
 
 ## Definition of Done
 
 - [ ] Тесты написаны первыми (TDD), проходят, изменённый код покрыт (строки + ветки)
-- [ ] Commit-гейт зелёный (test-coverage, security-auditor, db-reviewer при изменении схемы, production-readiness, commit-hygiene)
+- [ ] Commit-гейт зелёный (test-coverage, security-auditor, production-readiness, commit-hygiene)
 - [ ] Документация обновлена (docs/)
 - [ ] a11y-проверка (для UI-историй): клавиатура, фокус, семантика/ARIA
 - [ ] i18n: строки вынесены в ключи, хардкода нет (для UI-историй)
@@ -30,4 +37,4 @@ estimate: M
 ## Ссылки
 
 - Эпик: [EPIC-002](../epic.md)
-- Документация: _TODO_
+- Документация: [Архитектура, разделы 3 «Модель данных» и 7 «Привязка к исходникам»](../../../docs/architecture/overview.md), [Оверлей: поведение и вид, раздел 10](../../../docs/architecture/overlay-ux.md), [ADR-0002](../../../docs/architecture/adr/0002-source-location-attribute.md)
