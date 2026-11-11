@@ -16,6 +16,10 @@ describe('sanitizeText', () => {
     ['bidi isolates', 'a⁦b⁧c⁨d⁩e', 'abcde'],
     ['bidi marks', 'a‎b‏c؜d', 'abcd'],
     ['line and paragraph separators', 'a b c', 'abc'],
+    ['zero-width characters', 'a\u200bb\u200cc\u2060d\ufeffe\u200df', 'abcdef'],
+    ['tag characters', 'a\u{e0001}\u{e0041}\u{e0069}\u{e007f}b', 'ab'],
+    ['variation selectors', 'a\ufe00b\ufe0fc\u{e0100}d\u{e01ef}e', 'abcde'],
+    ['other format characters', 'a\u00adb\u2061c\u180ed\u{1d173}e', 'abcde'],
   ])('removes %s', (_name, input, expected) => {
     expect(sanitizeText(input)).toBe(expected);
     expect(sanitizeText(input, { multiline: true })).toBe(expected);
@@ -37,10 +41,23 @@ describe('hasControlChars', () => {
     expect(hasControlChars('main > div.card:nth-of-type(2) 🎉')).toBe(false);
   });
 
-  it.each(['a\nb', 'a\rb', 'a\tb', 'a\u001bb', 'a\u0085b', 'a‮b', 'a b', 'a\u007fb'])(
-    'is true for %j',
-    (value) => {
-      expect(hasControlChars(value)).toBe(true);
-    },
-  );
+  it.each([
+    'a\nb',
+    'a\rb',
+    'a\tb',
+    'a\u001bb',
+    'a\u0085b',
+    'a\u202eb',
+    'a\u2028b',
+    'a\u007fb',
+    'a\u200bb',
+    'a\ufeffb',
+    'a\u2060b',
+    'a\u{e0041}b',
+    'a\ufe0fb',
+    'a\u{e0100}b',
+    'a\u00adb',
+  ])('is true for %j', (value) => {
+    expect(hasControlChars(value)).toBe(true);
+  });
 });

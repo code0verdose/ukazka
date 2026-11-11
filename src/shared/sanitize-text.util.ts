@@ -1,8 +1,12 @@
 /**
- * Control characters (C0, DEL, C1), bidirectional controls and Unicode line/paragraph
- * separators: they move the terminal cursor, restyle output, reorder text or split lines.
+ * Control characters (C0, DEL, C1), the whole format category (zero-width characters, bidirectional
+ * controls, tag characters U+E0000-E007F, soft hyphen and the like), variation selectors
+ * (U+FE00-FE0F, U+E0100-E01EF) and Unicode line/paragraph separators. They move the terminal
+ * cursor, restyle output, reorder or split text, or hide instructions from a human reader that a
+ * model still reads.
  */
-const UNSAFE_CLASS = '\\p{Cc}\\u061c\\u200e\\u200f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069';
+const UNSAFE_CLASS =
+  '\\p{Cc}\\p{Cf}\\u2028\\u2029\\ufe00-\\ufe0f\\u{e0000}-\\u{e007f}\\u{e0100}-\\u{e01ef}';
 const UNSAFE = new RegExp(`[${UNSAFE_CLASS}]`, 'gu');
 const UNSAFE_EXCEPT_LINE_FEED = new RegExp(`(?!\\n)[${UNSAFE_CLASS}]`, 'gu');
 const UNSAFE_PROBE = new RegExp(`[${UNSAFE_CLASS}]`, 'u');
