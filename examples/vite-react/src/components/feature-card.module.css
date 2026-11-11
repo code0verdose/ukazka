@@ -12,8 +12,14 @@
 }
 
 .title {
+  min-width: 0;
   margin: 0;
   font-size: 1.1rem;
+}
+
+/* The tag keeps its full width; a long title wraps instead of squeezing it. */
+.tag {
+  flex-shrink: 0;
 }
 
 .text {

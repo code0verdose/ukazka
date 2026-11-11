@@ -11,7 +11,9 @@ export function FeatureCard({ feature }: FeatureCardProps) {
     <article className={classes.card}>
       <div className={classes.top}>
         <h3 className={classes.title}>{feature.title}</h3>
-        <Badge variant="light">{feature.tag}</Badge>
+        <Badge variant="light" className={classes.tag}>
+          {feature.tag}
+        </Badge>
       </div>
       <p className={classes.text}>{feature.text}</p>
     </article>
