@@ -23,9 +23,15 @@ export interface InstallOptions {
 }
 
 export interface InstallResult {
-  /** Absolute paths of the files written, in write order. */
+  /** Absolute paths of the files written (new or replaced), in write order. */
   written: string[];
+  /** The part of `written` that existed with different content and was overwritten. */
+  replaced: string[];
+  /** Files that already had exactly the content to install; they were not touched. */
+  unchanged: string[];
 }
+
+type Outcome = 'created' | 'replaced' | 'unchanged';
 
 type Agent = 'claude' | 'codex';
 
@@ -67,17 +73,31 @@ function mergeSection(text: string, section: string): string {
   return `${text.replace(/\n*$/, '\n\n')}${section}\n`;
 }
 
-async function writeSkill(path: string, agent: Agent): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, renderSkill(agent));
-}
-
-async function writeAgentsSection(path: string): Promise<void> {
-  const current = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return '';
+async function readIfExists(path: string): Promise<string | null> {
+  return readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null;
     throw error;
   });
-  await writeFile(path, mergeSection(current, renderSection()));
+}
+
+/** Writes `content` unless the file already holds exactly it, and says what happened. */
+async function writeIfChanged(path: string, content: string): Promise<Outcome> {
+  const current = await readIfExists(path);
+  if (current === content) return 'unchanged';
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, content);
+  return current === null ? 'created' : 'replaced';
+}
+
+async function writeSkill(path: string, agent: Agent): Promise<Outcome> {
+  return writeIfChanged(path, renderSkill(agent));
+}
+
+async function writeAgentsSection(path: string): Promise<Outcome> {
+  const current = (await readIfExists(path)) ?? '';
+  const outcome = await writeIfChanged(path, mergeSection(current, renderSection()));
+  // Merging a section into a file is an update of that file, not a replacement of it.
+  return outcome === 'replaced' ? 'created' : outcome;
 }
 
 /**
@@ -86,25 +106,30 @@ async function writeAgentsSection(path: string): Promise<void> {
  * Global: skills in `~/.claude/skills/ukazka/` and `~/.codex/skills/ukazka/`.
  */
 export async function installAgentCommands(options: InstallOptions): Promise<InstallResult> {
-  const written: string[] = [];
+  const result: InstallResult = { written: [], replaced: [], unchanged: [] };
   const base = options.global ? options.homeDir : options.root;
+  const record = (path: string, outcome: Outcome) => {
+    if (outcome === 'unchanged') {
+      result.unchanged.push(path);
+      return;
+    }
+    result.written.push(path);
+    if (outcome === 'replaced') result.replaced.push(path);
+  };
 
   if (!options.global) await ensureStorage(options.root);
 
   if (options.claude) {
     const path = join(base, '.claude', 'skills', SKILL_NAME, 'SKILL.md');
-    await writeSkill(path, 'claude');
-    written.push(path);
+    record(path, await writeSkill(path, 'claude'));
   }
   if (options.codex && options.global) {
     const path = join(base, '.codex', 'skills', SKILL_NAME, 'SKILL.md');
-    await writeSkill(path, 'codex');
-    written.push(path);
+    record(path, await writeSkill(path, 'codex'));
   }
   if (options.codex && !options.global) {
     const path = join(base, 'AGENTS.md');
-    await writeAgentsSection(path);
-    written.push(path);
+    record(path, await writeAgentsSection(path));
   }
-  return { written };
+  return result;
 }

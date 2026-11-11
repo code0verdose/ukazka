@@ -14,14 +14,18 @@ export const initCommand: CliCommandDefinition = {
     const onlyClaude = boolFlag(parsed, 'claude');
     const onlyCodex = boolFlag(parsed, 'codex');
     const both = !onlyClaude && !onlyCodex;
-    const { written } = await installAgentCommands({
+    const { written, replaced, unchanged } = await installAgentCommands({
       root: resolveRoot(stringFlag(parsed, 'root'), context.cwd),
       homeDir: context.homeDir,
       claude: both || onlyClaude,
       codex: both || onlyCodex,
       global: boolFlag(parsed, 'global'),
     });
-    for (const path of written) context.stdout.write(`записано: ${path}\n`);
+    for (const path of written) {
+      const label = replaced.includes(path) ? 'заменён (содержимое отличалось)' : 'записано';
+      context.stdout.write(`${label}: ${path}\n`);
+    }
+    for (const path of unchanged) context.stdout.write(`без изменений: ${path}\n`);
     return 0;
   },
 };

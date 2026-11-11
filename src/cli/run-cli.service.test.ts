@@ -440,6 +440,24 @@ describe('runCli', () => {
       expect(existsSync(join(root, 'AGENTS.md'))).toBe(false);
     });
 
+    it('tells what init --global did with each skill: written, unchanged, replaced', async () => {
+      const claude = join(home, '.claude', 'skills', 'ukazka', 'SKILL.md');
+      const codex = join(home, '.codex', 'skills', 'ukazka', 'SKILL.md');
+
+      const first = await run(['init', '--global']);
+      const second = await run(['init', '--global']);
+      writeFileSync(claude, 'edited by hand');
+      const third = await run(['init', '--global']);
+
+      expect(first.out).toContain(`записано: ${claude}`);
+      expect(second.out).toContain(`без изменений: ${claude}`);
+      expect(second.out).toContain(`без изменений: ${codex}`);
+      expect(second.out).not.toContain('записано');
+      expect(third.out).toContain(`заменён (содержимое отличалось): ${claude}`);
+      expect(third.out).toContain(`без изменений: ${codex}`);
+      expect(readFileSync(claude, 'utf8')).not.toBe('edited by hand');
+    });
+
     it('exits 1 and leaves the file alone when AGENTS.md markers are damaged', async () => {
       const { writeFileSync } = await import('node:fs');
       writeFileSync(join(root, 'AGENTS.md'), '<!-- ukazka:start -->\nhalf\n');

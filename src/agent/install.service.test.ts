@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -135,6 +144,41 @@ describe('installAgentCommands', () => {
       expect(existsSync(join(root, '.claude'))).toBe(false);
       expect(existsSync(join(root, 'AGENTS.md'))).toBe(false);
       expect(existsSync(join(root, '.ukazka'))).toBe(false);
+    });
+
+    it('writes nothing and says so when an installed skill is already the current one', async () => {
+      const first = await install({ global: true });
+      const claude = join(home, '.claude', 'skills', 'ukazka', 'SKILL.md');
+      const past = new Date(Date.now() - 3_600_000);
+      utimesSync(claude, past, past);
+
+      const second = await install({ global: true });
+
+      expect(first.replaced).toEqual([]);
+      expect(second.written).toEqual([]);
+      expect(second.replaced).toEqual([]);
+      expect(second.unchanged.sort()).toEqual(first.written.sort());
+      expect(statSync(claude).mtimeMs).toBe(past.getTime());
+    });
+
+    it('reports a skill that differs as replaced, and replaces it', async () => {
+      await install({ global: true });
+      const claude = join(home, '.claude', 'skills', 'ukazka', 'SKILL.md');
+      writeFileSync(claude, 'edited by hand');
+
+      const result = await install({ global: true });
+
+      expect(result.replaced).toEqual([claude]);
+      expect(result.written).toContain(claude);
+      expect(result.unchanged).toEqual([join(home, '.codex', 'skills', 'ukazka', 'SKILL.md')]);
+      expect(read(claude)).toContain(WORKFLOW_BODY);
+    });
+
+    it('does not call a freshly created skill replaced', async () => {
+      const result = await install({ global: true, codex: false });
+
+      expect(result.replaced).toEqual([]);
+      expect(result.unchanged).toEqual([]);
     });
 
     it('honours the narrowing flags', async () => {
