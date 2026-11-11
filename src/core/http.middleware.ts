@@ -30,6 +30,7 @@ import { createNoteRepository } from './note.repository';
 import { createNoteEventsService } from './note-events.service';
 import { parseCreateNoteInput, parseUserAction } from './note-validation.util';
 import { defaultOverlayFile } from './overlay-file.util';
+import { sweepStorage } from './storage-sweep.util';
 
 /** Interval of the comment line that keeps idle event streams open. */
 export const SSE_HEARTBEAT_MS = 25_000;
@@ -68,6 +69,11 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
   const attachments = createAttachmentRepository(root);
   const events = createNoteEventsService({ root, onWarning: warn });
   const streams = new Set<ServerResponse>();
+  // Leftovers of writes that crashed in an earlier run; failing to clean up is not worth a stop.
+  void sweepStorage(root).catch((error: unknown) =>
+    warn(`cleanup failed: ${describeFailure(error)}`),
+  );
+
   let closed = false;
   let openStreams = 0;
   let activeBodies = 0;

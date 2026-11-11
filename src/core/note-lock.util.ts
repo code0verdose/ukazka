@@ -91,6 +91,10 @@ export async function withFileLock<T>(
       const handle = await open(lockPath, 'wx');
       try {
         await handle.writeFile(JSON.stringify({ pid: process.pid, at: Date.now() }));
+      } catch (writeError) {
+        // A lock nobody holds would block the note until it goes stale.
+        await unlink(lockPath).catch(() => undefined);
+        throw writeError;
       } finally {
         await handle.close();
       }
