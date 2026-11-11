@@ -46,7 +46,7 @@ export function mountDock(bundle: ContextBundle): void {
   ctx.addStyles(DOCK_CSS);
 
   const fabBadge = createBadge();
-  const fabIcon = h('span', { class: 'fab-icon' }, [
+  const fabIcon = h('span', { class: 'fab-icon uk-icon-slot' }, [
     createIcon('cursor', { ...TOOL_ICON, size: SIZES.fabIcon }),
   ]);
   const fab = h('button', { class: 'fab', type: 'button', 'aria-keyshortcuts': toggleHint }, [
@@ -57,7 +57,7 @@ export function mountDock(bundle: ContextBundle): void {
 
   const grip = h('div', { class: 'grip', 'aria-hidden': 'true' }, [createIcon('grip', TOOL_ICON)]);
   const buttons = h('div', { class: 'buttons' });
-  const copyIcon = h('span', {}, [createIcon('copy', TOOL_ICON)]);
+  const copyIcon = h('span', { class: 'uk-icon-slot' }, [createIcon('copy', TOOL_ICON)]);
   const copy = h('button', { class: 'uk-iconbtn', type: 'button', 'data-id': 'copy' }, [copyIcon]);
   const close = h(
     'button',
@@ -125,7 +125,7 @@ export function mountDock(bundle: ContextBundle): void {
   function renderButtons(): void {
     const defs = [...ctx.toolbar.list()].sort((a, b) => a.order - b.order);
     entries = defs.map((def) => {
-      const iconSlot = h('span', {}, [createIcon(def.icon, TOOL_ICON)]);
+      const iconSlot = h('span', { class: 'uk-icon-slot' }, [createIcon(def.icon, TOOL_ICON)]);
       const badge = def.id === 'notes' ? createBadge() : null;
       const button = h('button', { class: 'uk-iconbtn', type: 'button', 'data-id': def.id }, [
         iconSlot,

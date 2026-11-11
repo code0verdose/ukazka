@@ -42,9 +42,9 @@ export const DOCK_CSS = `
 
 .fab {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  line-height: 0;
   width: ${SIZES.fab - 2}px;
   height: ${SIZES.fab - 2}px;
   border-radius: ${(SIZES.fab - 2) / 2}px;
@@ -59,9 +59,9 @@ export const DOCK_CSS = `
 .bar { display: flex; align-items: center; gap: ${SIZES.toolGap}px; }
 .buttons { display: flex; align-items: center; gap: ${SIZES.toolGap}px; }
 .grip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  line-height: 0;
   width: 20px;
   height: ${SIZES.toolButton}px;
   color: var(--uk-text-dim);

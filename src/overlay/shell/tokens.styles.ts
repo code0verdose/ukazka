@@ -77,9 +77,9 @@ ol, ul { list-style: none; margin: 0; padding: 0; }
 
 .uk-iconbtn {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
+  line-height: 0;
   width: ${SIZES.toolButton}px;
   height: ${SIZES.toolButton}px;
   border-radius: var(--uk-radius-control);
@@ -88,6 +88,11 @@ ol, ul { list-style: none; margin: 0; padding: 0; }
     background-color 120ms var(--uk-ease),
     color 120ms var(--uk-ease),
     transform 120ms var(--uk-ease);
+}
+.uk-icon-slot {
+  display: grid;
+  place-items: center;
+  line-height: 0;
 }
 .uk-iconbtn:hover { background: var(--uk-bg-hover); color: var(--uk-text); }
 .uk-iconbtn:active { transform: scale(0.97); }
