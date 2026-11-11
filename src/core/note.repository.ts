@@ -1,12 +1,15 @@
 import { mkdir, open, readdir, readFile, stat, unlink } from 'node:fs/promises';
 import { NOTES_DIR, type Note, NoteNotFoundError, type NoteStatus, UkazkaError } from '../shared';
 import { writeFileAtomic } from './atomic-write.util';
+import { type FileLockOptions, withFileLock } from './note-lock.util';
 import { ensureStorage, storagePath } from './storage.util';
 
 export interface NoteRepositoryOptions {
   root: string;
   /** Receives a message for every unreadable file; each problem is reported once. */
   onWarning?: (message: string) => void;
+  /** Cross-process lock tuning; the defaults suit production, tests shorten them. */
+  lock?: FileLockOptions;
 }
 
 export interface NoteRepository {
@@ -141,12 +144,18 @@ export function createNoteRepository(options: NoteRepositoryOptions): NoteReposi
 
   async function update(id: number, change: (note: Note) => Note | Promise<Note>): Promise<Note> {
     const path = pathOf(id);
-    const run = async (): Promise<Note> => {
+    const locked = async (): Promise<Note> => {
       const current = await get(id);
       const next = await change(current);
       if (next.id !== id) throw new UkazkaError('internal', 'Update must keep the note id');
       await writeFileAtomic(path, `${JSON.stringify(next, null, 2)}\n`);
       return next;
+    };
+    // Other processes (the CLI and the dev server) are kept out by NNNN.json.lock for the whole
+    // read, apply, write cycle; a missing note is reported before any lock file appears.
+    const run = async (): Promise<Note> => {
+      await get(id);
+      return withFileLock(path, locked, options.lock);
     };
     const previous = queues.get(path) ?? Promise.resolve();
     const result = previous.then(run, run);

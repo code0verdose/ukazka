@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, unlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -78,6 +78,26 @@ describe('note events service', () => {
     await waitFor(() => received.length === 2);
 
     expect(received[1]).toEqual({ type: 'remove', id: note.id });
+  });
+
+  it('ignores lock files: no events, no warnings', async () => {
+    const warnings: string[] = [];
+    const quiet = createNoteEventsService({
+      root,
+      pollMs: 50,
+      debounceMs: 5,
+      onWarning: (m) => warnings.push(m),
+    });
+    const seen: NoteEvent[] = [];
+    await quiet.ensureStarted();
+    quiet.subscribe((event) => seen.push(event));
+
+    writeFileSync(join(root, '.ukazka', 'notes', '0001.json.lock'), '{ not json');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await quiet.close();
+
+    expect(seen).toEqual([]);
+    expect(warnings).toEqual([]);
   });
 
   it('stops delivering after unsubscribe and after close', async () => {

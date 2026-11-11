@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -160,5 +169,94 @@ describe('note repository', () => {
 
   it('rejects an update for a missing note', async () => {
     await expect(open().update(5, (n) => n)).rejects.toBeInstanceOf(NoteNotFoundError);
+  });
+
+  describe('cross-process lock', () => {
+    const notesDir = () => join(root, '.ukazka', 'notes');
+    const lockOf = (id: number) => join(notesDir(), `${String(id).padStart(4, '0')}.json.lock`);
+    const openFast = () =>
+      createNoteRepository({
+        root,
+        onWarning: (m) => warnings.push(m),
+        lock: { timeoutMs: 300, retryMs: 10, staleMs: 10_000 },
+      });
+
+    it('waits while the lock is held and applies the update after it is released', async () => {
+      const note = await add();
+      writeFileSync(lockOf(note.id), '{}');
+      setTimeout(() => rmSync(lockOf(note.id)), 100);
+
+      const updated = await openFast().update(note.id, (current) =>
+        applyAction(current, { type: 'start' }, { at: AT, agent: 'claude' }),
+      );
+
+      expect(updated.status).toBe('in_progress');
+    });
+
+    it('takes over a stale lock', async () => {
+      const note = await add();
+      writeFileSync(lockOf(note.id), '{}');
+      const old = new Date(Date.now() - 60_000);
+      utimesSync(lockOf(note.id), old, old);
+
+      const updated = await openFast().update(note.id, (current) =>
+        applyAction(current, { type: 'start' }, { at: AT, agent: 'claude' }),
+      );
+
+      expect(updated.status).toBe('in_progress');
+    });
+
+    it('leaves no lock file after success or after an error in the callback', async () => {
+      const note = await add();
+      const repo = openFast();
+
+      await repo.update(note.id, (current) =>
+        applyAction(current, { type: 'start' }, { at: AT, agent: 'claude' }),
+      );
+      expect(existsSync(lockOf(note.id))).toBe(false);
+
+      await expect(
+        repo.update(note.id, () => {
+          throw new Error('boom');
+        }),
+      ).rejects.toThrow('boom');
+      expect(existsSync(lockOf(note.id))).toBe(false);
+      expect(readdirSync(notesDir())).toEqual(['0001.json']);
+    });
+
+    it('fails with a clear error when the lock stays busy past the limit', async () => {
+      const note = await add();
+      writeFileSync(lockOf(note.id), '{}');
+
+      await expect(openFast().update(note.id, (n) => n)).rejects.toThrow(/locked/);
+      expect(existsSync(lockOf(note.id))).toBe(true);
+    });
+
+    it('does not list lock files and does not warn about them', async () => {
+      const note = await add();
+      writeFileSync(lockOf(note.id), '{ not json');
+      writeFileSync(join(notesDir(), '0009.json.lock'), '');
+
+      const listed = await open().list();
+
+      expect(listed.map((n) => n.id)).toEqual([note.id]);
+      expect(warnings).toEqual([]);
+    });
+
+    it('does not lose updates made by two repository instances at once', async () => {
+      const note = await add();
+      const texts = ['a', 'b', 'c', 'd', 'e', 'f'];
+
+      await Promise.all(
+        texts.map((text, i) =>
+          (i % 2 ? open() : openFast()).update(note.id, (current) =>
+            applyAction(current, { type: 'reply', text }, { at: AT }),
+          ),
+        ),
+      );
+
+      const stored = await open().get(note.id);
+      expect(stored.thread.length).toBe(1 + texts.length);
+    });
   });
 });
