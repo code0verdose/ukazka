@@ -2,6 +2,7 @@ import { h } from '../shell/dom.util';
 import { createIcon } from '../shell/icons.util';
 import type { AnchorSummary } from './anchor-summary.util';
 import { NOTES_STRINGS } from './notes.strings.constant';
+import { shortenPlace } from './place-shorten.util';
 
 export interface HeaderOptions {
   summary: AnchorSummary;
@@ -15,7 +16,9 @@ export function createWindowHeader(options: HeaderOptions): HTMLElement {
   const { summary } = options;
   const chip = h('span', { class: 'uk-chip win-chip' }, [
     h('span', { class: 'uk-mono win-chip-name' }, [summary.name]),
-    summary.place ? h('span', { class: 'uk-mono uk-dim win-chip-place' }, [summary.place]) : null,
+    summary.place
+      ? h('span', { class: 'uk-mono uk-dim win-chip-place' }, [shortenPlace(summary.place)])
+      : null,
   ]);
   chip.title = summary.place ? `${summary.name} ${summary.place}` : summary.name;
 
