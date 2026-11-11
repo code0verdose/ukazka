@@ -1,7 +1,7 @@
 ---
 id: EPIC-005
 title: Привязка к исходникам и подключение к Vite
-status: review
+status: done
 blocked: false
 milestone: M1
 owner: solo

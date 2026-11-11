@@ -1,7 +1,7 @@
 ---
 id: EPIC-004
 title: Замечания: комментарий, пины, проверка, история
-status: review
+status: done
 blocked: false
 milestone: M1
 owner: solo

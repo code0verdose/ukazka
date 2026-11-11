@@ -1,7 +1,7 @@
 ---
 id: EPIC-001
 title: Ядро: хранилище, сервер и CLI
-status: review
+status: done
 blocked: false
 milestone: M1
 owner: solo

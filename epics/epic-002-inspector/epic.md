@@ -1,7 +1,7 @@
 ---
 id: EPIC-002
 title: Инспектор: выбор элемента и подсветка
-status: review
+status: done
 blocked: false
 milestone: M1
 owner: solo
