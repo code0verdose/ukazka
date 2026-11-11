@@ -1,5 +1,6 @@
 // Bundles the package: node entries (core, vite plugin, cli) and the browser overlay.
-import { chmod, readFile, rm } from 'node:fs/promises';
+import { chmod, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { build, context } from 'esbuild';
 
 const watch = process.argv.includes('--watch');
@@ -15,6 +16,7 @@ const nodeBundle = {
   format: 'esm',
   target: 'node20',
   sourcemap: true,
+  metafile: true,
   define,
   logLevel: 'info',
 };
@@ -29,15 +31,48 @@ const overlayBundle = {
   target: 'es2020',
   minify: !watch,
   sourcemap: watch ? 'inline' : false,
+  metafile: true,
   define,
   logLevel: 'info',
 };
+
+/** Root directories of the third-party packages that ended up inside the bundles. */
+function bundledPackages(metafiles) {
+  const roots = new Set();
+  for (const metafile of metafiles) {
+    for (const input of Object.keys(metafile.inputs)) {
+      const match = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(input);
+      if (match) roots.add(match[1]);
+    }
+  }
+  return [...roots].sort();
+}
+
+/** The bundles carry third-party code, so their license texts ship next to them. */
+async function writeNotices(metafiles) {
+  const sections = [];
+  for (const root of bundledPackages(metafiles)) {
+    const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+    const licenseFile = (await readdir(root)).find((name) => /^licen[cs]e(\.|$)/i.test(name));
+    if (!licenseFile) throw new Error(`build: no license file in ${root}`);
+    const text = await readFile(join(root, licenseFile), 'utf8');
+    sections.push(
+      `${manifest.name}@${manifest.version} (${manifest.license})\n${'-'.repeat(60)}\n${text.trim()}\n`,
+    );
+  }
+  const header = 'This package bundles the following third-party software.\n';
+  await writeFile(
+    new URL('../dist/THIRD-PARTY-NOTICES.txt', import.meta.url),
+    [header, ...sections].join('\n'),
+  );
+}
 
 if (watch) {
   const contexts = await Promise.all([context(nodeBundle), context(overlayBundle)]);
   await Promise.all(contexts.map((ctx) => ctx.watch()));
 } else {
   await rm(new URL('../dist', import.meta.url), { recursive: true, force: true });
-  await Promise.all([build(nodeBundle), build(overlayBundle)]);
+  const results = await Promise.all([build(nodeBundle), build(overlayBundle)]);
+  await writeNotices(results.map((result) => result.metafile));
   await chmod(new URL('../dist/cli.js', import.meta.url), 0o755);
 }
