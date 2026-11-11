@@ -1,4 +1,6 @@
+import { idleCss } from '../shell/idle.styles';
 import { SIZES } from '../shell/metrics.constant';
+import { IDLE_FADE_MS } from '../shell/shell.constant';
 
 export const CRUMBS_HEIGHT = SIZES.crumbsHeight;
 
@@ -75,7 +77,9 @@ export const INSPECT_CSS = `
   background: var(--uk-bg);
   border-top: 1px solid var(--uk-border);
   pointer-events: auto;
+  transition: opacity ${IDLE_FADE_MS}ms var(--uk-ease);
 }
+${idleCss('.crumbs')}
 .crumbs[data-empty] { visibility: hidden; }
 .crumbs ol { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
 .crumbs li { display: flex; align-items: center; flex: none; }

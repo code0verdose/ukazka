@@ -103,6 +103,23 @@ describe('startEmbedded', () => {
     expect(hosts()[0]?.shadowRoot?.querySelector('.dock')?.getAttribute('data-open')).toBe('true');
   });
 
+  it.each([
+    ['0.8', '0.8'],
+    ['1', '1'],
+    ['0.2', '0.2'],
+    ['junk', '0.5'],
+    ['0.1', '0.5'],
+    ['2', '0.5'],
+  ])('reads data-idle-opacity %s as %s', (raw, expected) => {
+    startEmbedded(scriptTag({ 'data-idle-opacity': raw }));
+    expect(hosts()[0]?.getAttribute('style')).toContain(`--uk-idle-opacity: ${expected}`);
+  });
+
+  it('uses 0.5 without the attribute', () => {
+    startEmbedded(scriptTag());
+    expect(hosts()[0]?.getAttribute('style')).toContain('--uk-idle-opacity: 0.5');
+  });
+
   it('waits for DOMContentLoaded while the document is still loading', () => {
     Object.defineProperty(document, 'readyState', { value: 'loading', configurable: true });
     startEmbedded(null);

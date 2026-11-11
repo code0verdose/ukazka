@@ -1,5 +1,6 @@
+import { idleCss } from './idle.styles';
 import { SIZES } from './metrics.constant';
-import { DOCK_MARGIN } from './shell.constant';
+import { DOCK_MARGIN, IDLE_FADE_MS } from './shell.constant';
 
 export const DOCK_CSS = `
 .dock {
@@ -11,7 +12,9 @@ export const DOCK_CSS = `
   border: 1px solid var(--uk-border);
   box-shadow: var(--uk-shadow);
   touch-action: none;
+  transition: opacity ${IDLE_FADE_MS}ms var(--uk-ease);
 }
+${idleCss('.dock')}
 .dock[data-open='false'] {
   width: ${SIZES.fab}px;
   height: ${SIZES.fab}px;

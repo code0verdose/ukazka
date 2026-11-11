@@ -1,6 +1,7 @@
 import { API_PREFIX, HOST_TAG, LOCAL_HOSTNAME_PATTERN } from '../../shared';
 import { createHttpTransport } from '../transport';
 import { boot } from './boot.controller';
+import { parseIdleOpacity } from './idle-opacity.util';
 import { BOOT_FLAG } from './shell.constant';
 
 type Flagged = Record<symbol, unknown>;
@@ -30,6 +31,7 @@ export function startEmbedded(script: HTMLScriptElement | null): void {
       transport: createHttpTransport(handlerBase(script)),
       accent: script?.dataset.accent,
       hotkey: script?.dataset.hotkey,
+      idleOpacity: parseIdleOpacity(script?.dataset.idleOpacity),
     });
   };
 

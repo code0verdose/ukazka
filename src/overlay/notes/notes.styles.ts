@@ -1,4 +1,6 @@
+import { idleCss } from '../shell/idle.styles';
 import { SIZES } from '../shell/metrics.constant';
+import { IDLE_FADE_MS } from '../shell/shell.constant';
 
 export const PANEL_WIDTH = SIZES.notesPanelWidth;
 
@@ -241,13 +243,20 @@ const PANEL_CSS = `
   pointer-events: auto;
   transform: translateX(100%);
   visibility: hidden;
-  transition: transform 180ms var(--uk-ease), visibility 0s linear 180ms;
+  transition:
+    transform 180ms var(--uk-ease),
+    opacity ${IDLE_FADE_MS}ms var(--uk-ease),
+    visibility 0s linear 180ms;
 }
 .np[data-open='true'] {
   transform: none;
   visibility: visible;
-  transition: transform 180ms var(--uk-ease), visibility 0s;
+  transition:
+    transform 180ms var(--uk-ease),
+    opacity ${IDLE_FADE_MS}ms var(--uk-ease),
+    visibility 0s;
 }
+${idleCss('.np')}
 .np [hidden] { display: none !important; }
 
 .np-head {

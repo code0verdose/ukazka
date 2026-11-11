@@ -44,6 +44,8 @@ export interface OverlayConfig {
   accent: string;
   /** For example "Alt+U"; matched by `event.code`, so the keyboard layout does not matter. */
   hotkey: string;
+  /** Opacity of the toolbar, the panels and the strip at rest, 0.2 to 1; 1 turns the effect off. */
+  idleOpacity: number;
 }
 
 /** Fixed stacking order of the containers, bottom to top. */
@@ -137,6 +139,8 @@ export interface BootOptions {
   accent?: string;
   /** Toggle hotkey, default "Alt+U". */
   hotkey?: string;
+  /** Opacity of the toolbar, the panels and the strip at rest; out of 0.2 to 1 means the default. */
+  idleOpacity?: number;
 }
 
 export interface OverlayHandle {

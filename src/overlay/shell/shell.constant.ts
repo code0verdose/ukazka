@@ -19,6 +19,13 @@ export const AGENT_COMMAND = '/ukazka';
 export const DEFAULT_ACCENT = '#3d7bff';
 export const DEFAULT_HOTKEY = 'Alt+U';
 
+/** Opacity of the toolbar, the panels and the strip while nobody uses them; the allowed range. */
+export const DEFAULT_IDLE_OPACITY = 0.5;
+export const MIN_IDLE_OPACITY = 0.2;
+export const MAX_IDLE_OPACITY = 1;
+/** Fade between resting and solid, ms. */
+export const IDLE_FADE_MS = 160;
+
 /** Distance of the floating button from the screen edge. */
 export const DOCK_MARGIN = 16;
 

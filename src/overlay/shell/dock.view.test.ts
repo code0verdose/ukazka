@@ -128,6 +128,10 @@ describe('copy command', () => {
 });
 
 describe('tooltip', () => {
+  it('lives outside the translucent toolbar, so the toolbar opacity does not multiply into it', () => {
+    expect(q('.uk-tip').closest('.dock')).toBeNull();
+  });
+
   it('shows the name and the key on hover and hides on leave', () => {
     bundle.ctx.store.set({ mode: 'inspect' });
     const xray = q('[data-id="xray"]');
@@ -260,6 +264,13 @@ describe('context helpers', () => {
     vi.stubGlobal('CSS', { supports: () => false });
     bundle = createOverlayContext({ transport, accent: 'not a color' });
     expect(bundle.ctx.config.accent).toBe('#3d7bff');
+  });
+
+  it('keeps the idle opacity in the config', () => {
+    expect(bundle.ctx.config.idleOpacity).toBe(0.5);
+    bundle.destroy();
+    bundle = createOverlayContext({ transport, idleOpacity: 1 });
+    expect(bundle.ctx.config.idleOpacity).toBe(1);
   });
 
   it('falls back to the default hotkey when the given one has no key', () => {

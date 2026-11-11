@@ -77,6 +77,19 @@ describe('boot', () => {
     expect(host()?.style.getPropertyValue('--uk-accent')).toBe('#ff0066');
   });
 
+  it('sets the idle opacity variable from the config, 0.5 by default', () => {
+    handle = boot({ transport });
+    expect(host()?.style.getPropertyValue('--uk-idle-opacity')).toBe('0.5');
+    handle.destroy();
+    handle = boot({ transport, idleOpacity: 0.8 });
+    expect(host()?.style.getPropertyValue('--uk-idle-opacity')).toBe('0.8');
+  });
+
+  it('ignores an idle opacity outside 0.2 to 1', () => {
+    handle = boot({ transport, idleOpacity: 0.05 });
+    expect(host()?.style.getPropertyValue('--uk-idle-opacity')).toBe('0.5');
+  });
+
   it('Alt+U toggles debug mode by event.code, whatever character the layout produces', () => {
     handle = boot({ transport });
     const first = altU();

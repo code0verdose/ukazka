@@ -1,6 +1,7 @@
 import { HOST_TAG } from '../../shared';
 import { createEventBus } from './event-bus.util';
 import { parseHotkey } from './hotkey.util';
+import { parseIdleOpacity } from './idle-opacity.util';
 import { createOverlayStore, createStore } from './overlay.store';
 import type {
   BootOptions,
@@ -47,8 +48,13 @@ export function createOverlayContext(options: BootOptions): ContextBundle {
   const escapes: Array<{ handler: EscapeHandler; priority: number }> = [];
 
   const hotkey = parseHotkey(options.hotkey ?? '') ? (options.hotkey as string) : DEFAULT_HOTKEY;
-  const config = { accent: validAccent(options.accent), hotkey };
+  const config = {
+    accent: validAccent(options.accent),
+    hotkey,
+    idleOpacity: parseIdleOpacity(options.idleOpacity),
+  };
   host.style.setProperty('--uk-accent', config.accent);
+  host.style.setProperty('--uk-idle-opacity', String(config.idleOpacity));
 
   appendStyles(root, TOKENS_CSS);
 

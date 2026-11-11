@@ -1,4 +1,6 @@
+import { idleCss } from '../shell/idle.styles';
 import { SIZES } from '../shell/metrics.constant';
+import { IDLE_FADE_MS } from '../shell/shell.constant';
 import { INDENT, PANEL_SLIDE_MS, PANEL_WIDTH, ROW_HEIGHT, ROW_PADDING_X } from './layers.constant';
 
 export const LAYERS_CSS = `
@@ -25,13 +27,18 @@ export const LAYERS_CSS = `
   visibility: hidden;
   transition:
     transform ${PANEL_SLIDE_MS}ms var(--uk-ease),
+    opacity ${IDLE_FADE_MS}ms var(--uk-ease),
     visibility 0s linear ${PANEL_SLIDE_MS}ms;
 }
 .lp[data-open] {
   transform: none;
   visibility: visible;
-  transition: transform ${PANEL_SLIDE_MS}ms var(--uk-ease), visibility 0s;
+  transition:
+    transform ${PANEL_SLIDE_MS}ms var(--uk-ease),
+    opacity ${IDLE_FADE_MS}ms var(--uk-ease),
+    visibility 0s;
 }
+${idleCss('.lp')}
 .lp [hidden] { display: none !important; }
 
 .lp-head {
