@@ -113,11 +113,16 @@ export function createXrayController(ctx: OverlayContext): XrayController {
       loop.request();
     }
     const onPageChange = () => scheduleCollect();
+    // The overlay's own transitions (the highlight gliding) must not make the page be measured again.
+    const onPageEvent = (event: Event) => {
+      if (event.target instanceof Node && ctx.isOverlayNode(event.target)) return;
+      scheduleCollect();
+    };
 
     window.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('resize', onResize, { passive: true });
     for (const type of ['load', 'transitionend', 'animationend']) {
-      window.addEventListener(type, onPageChange, { capture: true, passive: true });
+      window.addEventListener(type, onPageEvent, { capture: true, passive: true });
     }
 
     const mutations = new MutationObserver((records) => {
@@ -147,7 +152,7 @@ export function createXrayController(ctx: OverlayContext): XrayController {
       window.removeEventListener('scroll', onScroll, { capture: true });
       window.removeEventListener('resize', onResize);
       for (const type of ['load', 'transitionend', 'animationend']) {
-        window.removeEventListener(type, onPageChange, { capture: true });
+        window.removeEventListener(type, onPageEvent, { capture: true });
       }
       view.destroy();
     };

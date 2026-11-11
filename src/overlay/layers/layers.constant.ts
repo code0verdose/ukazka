@@ -40,3 +40,6 @@ export const XRAY_ALPHA = {
   strokeTarget: 1,
   label: 0.92,
 } as const;
+
+/** `KeyboardEvent.code` values the tree handles itself; exposed as `data-own-keys` on the tree. */
+export const TREE_OWN_KEYS = 'ArrowUp ArrowDown ArrowLeft ArrowRight Home End Enter Space';

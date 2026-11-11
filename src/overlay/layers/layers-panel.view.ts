@@ -3,7 +3,7 @@ import { createIcon } from '../shell/icons.util';
 import type { RowContent } from './layer-row.util';
 import { createRowView, type RowView } from './layer-row.view';
 import type { TreeRow } from './layer-tree.service';
-import { ROW_HEIGHT } from './layers.constant';
+import { ROW_HEIGHT, TREE_OWN_KEYS } from './layers.constant';
 import { LAYERS_STRINGS } from './layers.strings.constant';
 
 export interface PaintInput {
@@ -53,6 +53,8 @@ export function createPanelView(layer: HTMLElement): PanelView {
     class: 'lp-tree',
     role: 'tree',
     'aria-label': LAYERS_STRINGS.treeLabel,
+    // Codes the tree handles itself; the global key bindings should leave them alone here.
+    'data-own-keys': TREE_OWN_KEYS,
   });
   const scroller = h('div', { class: 'lp-scroll' }, [tree]);
   const empty = h('p', { class: 'lp-empty', hidden: '' }, [LAYERS_STRINGS.empty]);

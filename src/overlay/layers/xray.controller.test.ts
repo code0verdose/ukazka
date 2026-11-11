@@ -169,6 +169,19 @@ describe('turning the x-ray on', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('measures again after a page transition but not after one of the overlay itself', async () => {
+    const extra = document.createElement('div');
+    document.body.append(extra);
+    setRect(extra, { x: 0, y: 600, width: 50, height: 50 });
+    calls.length = 0;
+    bundle.ctx.host.dispatchEvent(new Event('transitionend', { bubbles: true }));
+    await settle(400);
+    expect(fills()).toHaveLength(0);
+    byId('a').dispatchEvent(new Event('transitionend', { bubbles: true }));
+    await settle(400);
+    expect(fills()).toHaveLength(4);
+  });
+
   it('draws again on resize', async () => {
     calls.length = 0;
     window.dispatchEvent(new Event('resize'));

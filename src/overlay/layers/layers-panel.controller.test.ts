@@ -97,6 +97,11 @@ describe('opening', () => {
     expect(labels()).toEqual(['html', 'body', '#a', '#b', '#list']);
   });
 
+  it('declares the keys the tree handles itself', () => {
+    const tree = root().querySelector('[role="tree"]');
+    expect(tree?.getAttribute('data-own-keys')?.split(' ')).toContain('ArrowDown');
+  });
+
   it('has a heading and a named close button', () => {
     expect(root().querySelector('aside h2')?.textContent).toBe('Слои');
     const close = root().querySelector<HTMLButtonElement>('.lp-close');
