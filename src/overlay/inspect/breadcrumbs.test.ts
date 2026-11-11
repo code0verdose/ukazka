@@ -30,7 +30,7 @@ describe('breadcrumbs', () => {
 
   it('lists the ancestors from body down to the hovered element', () => {
     bundle.ctx.store.set({ hovered: byId('c') });
-    expect(names()).toEqual(['body', 'div', 'div', 'div']);
+    expect(names()).toEqual(['body', 'div#a', 'div#b', 'div#c']);
     expect(nav().hasAttribute('data-empty')).toBe(false);
     expect(crumbs().at(-1)?.getAttribute('aria-current')).toBe('true');
   });
