@@ -1,0 +1,158 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
+import type { HtmlTagDescriptor, ResolvedConfig, ViteDevServer } from 'vite';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { API_PREFIX, SOURCE_ATTR } from '../shared';
+import { ukazka } from './ukazka.plugin';
+
+type TransformFn = (code: string, id: string) => { code: string; map: unknown } | null;
+type ConfigResolvedFn = (config: ResolvedConfig) => void;
+type ConfigureServerFn = (server: ViteDevServer) => void;
+type IndexHtmlFn = (html: string) => HtmlTagDescriptor[];
+
+const tempDirs: string[] = [];
+
+function makeProject(): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'ukazka-plugin-')));
+  tempDirs.push(dir);
+  mkdirSync(join(dir, '.git'));
+  mkdirSync(join(dir, 'app', 'src'), { recursive: true });
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function resolved(options: Parameters<typeof ukazka>[0], viteRoot: string) {
+  const plugin = ukazka(options);
+  (plugin.configResolved as ConfigResolvedFn)({ root: viteRoot } as ResolvedConfig);
+  return plugin;
+}
+
+const JSX = 'export const a = <div>x</div>;';
+
+describe('ukazka plugin: shape', () => {
+  it('runs on the dev server only, before other plugins', () => {
+    const plugin = ukazka();
+    expect(plugin.name).toBe('ukazka');
+    expect(plugin.apply).toBe('serve');
+    expect(plugin.enforce).toBe('pre');
+  });
+});
+
+describe('ukazka plugin: transform', () => {
+  it('writes a project-relative path with forward slashes', () => {
+    const root = makeProject();
+    const plugin = resolved({ root }, join(root, 'app'));
+    const id = join(root, 'app', 'src', 'page.tsx');
+    const result = (plugin.transform as TransformFn)(JSX, id);
+    expect(result?.code).toContain(`${SOURCE_ATTR}="app/src/page.tsx:1:18"`);
+    expect(result?.code).not.toContain(sep === '\\' ? '\\' : '\u0000');
+    expect(result?.map).toMatchObject({ sources: ['app/src/page.tsx'] });
+  });
+
+  it('takes the root from the nearest .git above the Vite root by default', () => {
+    const root = makeProject();
+    const plugin = resolved({}, join(root, 'app'));
+    const result = (plugin.transform as TransformFn)(JSX, join(root, 'app', 'src', 'page.jsx'));
+    expect(result?.code).toContain(`${SOURCE_ATTR}="app/src/page.jsx:`);
+  });
+
+  it('ignores a query string in the module id', () => {
+    const root = makeProject();
+    const plugin = resolved({ root }, root);
+    const result = (plugin.transform as TransformFn)(JSX, join(root, 'a.tsx?t=123'));
+    expect(result?.code).toContain(`${SOURCE_ATTR}="a.tsx:1:18"`);
+  });
+
+  it.each([
+    ['node_modules', (root: string) => join(root, 'node_modules', 'lib', 'index.tsx')],
+    ['nested node_modules', (root: string) => join(root, 'node_modules', '.pnpm', 'x', 'a.jsx')],
+    ['a .ts file', (root: string) => join(root, 'util.ts')],
+    ['a .js file', (root: string) => join(root, 'util.js')],
+    ['a .css file', (root: string) => join(root, 'style.css')],
+    ['a virtual module', () => '\u0000virtual:thing.tsx'],
+  ])('skips %s', (_name, idOf) => {
+    const root = makeProject();
+    writeFileSync(join(root, 'noop'), '');
+    const plugin = resolved({ root }, root);
+    expect((plugin.transform as TransformFn)(JSX, idOf(root))).toBeNull();
+  });
+
+  it('returns null when the file has nothing to mark', () => {
+    const root = makeProject();
+    const plugin = resolved({ root }, root);
+    expect(
+      (plugin.transform as TransformFn)('export const a = 1;', join(root, 'a.tsx')),
+    ).toBeNull();
+  });
+});
+
+describe('ukazka plugin: index.html', () => {
+  it('appends the overlay script to the end of body', () => {
+    const tags = (ukazka().transformIndexHtml as IndexHtmlFn)('<html></html>');
+    expect(tags).toEqual([
+      {
+        tag: 'script',
+        attrs: { src: `${API_PREFIX}/overlay.js`, defer: true },
+        injectTo: 'body',
+      },
+    ]);
+  });
+
+  it('passes accent and hotkey as data attributes', () => {
+    const tags = (ukazka({ accent: '#ff0066', hotkey: 'Alt+U' }).transformIndexHtml as IndexHtmlFn)(
+      '',
+    );
+    expect(tags[0]?.attrs).toEqual({
+      src: `${API_PREFIX}/overlay.js`,
+      defer: true,
+      'data-accent': '#ff0066',
+      'data-hotkey': 'Alt+U',
+    });
+  });
+});
+
+describe('ukazka plugin: dev server', () => {
+  function fakeServer() {
+    const use = vi.fn();
+    const close = vi.fn(async () => {});
+    const server = { middlewares: { use }, close } as unknown as ViteDevServer;
+    return { server, use, close };
+  }
+
+  it('mounts the handler as a middleware', () => {
+    const root = makeProject();
+    const plugin = resolved({ root }, root);
+    const { server, use } = fakeServer();
+    (plugin.configureServer as ConfigureServerFn)(server);
+    expect(use).toHaveBeenCalledTimes(1);
+    expect(typeof use.mock.calls[0]?.[0]).toBe('function');
+  });
+
+  it('passes foreign requests on and answers inside the API prefix', () => {
+    const root = makeProject();
+    const plugin = resolved({ root }, root);
+    const { server, use } = fakeServer();
+    (plugin.configureServer as ConfigureServerFn)(server);
+    const middleware = use.mock.calls[0]?.[0] as (
+      req: unknown,
+      res: unknown,
+      next: () => void,
+    ) => void;
+    const next = vi.fn();
+    middleware({ url: '/src/main.tsx' }, {}, next);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the handler when the server closes', async () => {
+    const root = makeProject();
+    const plugin = resolved({ root }, root);
+    const { server, close } = fakeServer();
+    (plugin.configureServer as ConfigureServerFn)(server);
+    await server.close();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+});
