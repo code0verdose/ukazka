@@ -86,6 +86,20 @@ describe('componentChain', () => {
     expect(componentChain(elementWith(fiber('p', nullType)))).toEqual(['App']);
   });
 
+  it('drops wrapper providers from the tail only', () => {
+    const theme = fiber(named('ThemeProvider'));
+    const mantine = fiber(named('MantineProvider'), theme);
+    const app = fiber(named('App'), mantine);
+    const inner = fiber(named('DataProvider'), app);
+    const card = fiber(named('Card'), inner);
+    expect(componentChain(elementWith(fiber('p', card)))).toEqual(['Card', 'DataProvider', 'App']);
+  });
+
+  it('gives an empty chain when everything is a provider', () => {
+    const only = fiber(named('RouterProvider'));
+    expect(componentChain(elementWith(fiber('p', only)))).toEqual([]);
+  });
+
   it('collapses consecutive duplicates only', () => {
     const a1 = fiber(named('A'));
     const b = fiber(named('B'), a1);

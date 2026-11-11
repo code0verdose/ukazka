@@ -33,6 +33,8 @@ export function componentChain(element: Element): string[] {
   } catch {
     // Unknown fiber shape: keep whatever was collected before it.
   }
+  // Theme and context wrappers at the root say nothing about where the element lives.
+  while (names.length > 0 && names[names.length - 1]?.endsWith('Provider')) names.pop();
   return names;
 }
 
