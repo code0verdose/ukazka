@@ -189,18 +189,68 @@ describe('selected frame', () => {
   });
 });
 
+describe('chip of an element outside the free area', () => {
+  it.each([
+    ['above the screen', { x: 100, y: -300, width: 200, height: 80 }],
+    ['below the screen', { x: 100, y: 900, width: 200, height: 80 }],
+    ['left of the screen', { x: -500, y: 200, width: 200, height: 80 }],
+    ['right of the screen', { x: 1500, y: 200, width: 200, height: 80 }],
+    ['under the breadcrumb strip', { x: 100, y: 740, width: 200, height: 20 }],
+  ])('hides the chip when the element is %s', async (_name, box) => {
+    bundle.ctx.setInset('bottom', 40);
+    await hoverOne();
+    expect(part('chip').hidden).toBe(false);
+    setRect(byId('one'), box);
+    await frame();
+    expect(part('chip').hidden).toBe(true);
+  });
+
+  it('hides the chip of an element wholly under a side panel', async () => {
+    bundle.ctx.setInset('left', 340);
+    setRect(byId('one'), { x: 0, y: 200, width: 200, height: 80 });
+    await hoverOne();
+    expect(part('chip').hidden).toBe(true);
+  });
+
+  it('keeps the chip while a part of the element is still in the free area', async () => {
+    await hoverOne();
+    setRect(byId('one'), { x: 100, y: -70, width: 200, height: 80 });
+    await frame();
+    expect(part('chip').hidden).toBe(false);
+  });
+
+  it('shows the chip again when the element comes back, without gliding there', async () => {
+    await hoverOne();
+    setRect(byId('one'), { x: 100, y: -300, width: 200, height: 80 });
+    await frame();
+    expect(part('chip').hidden).toBe(true);
+    setRect(byId('one'), { x: 100, y: 300, width: 200, height: 80 });
+    await frame();
+    expect(part('chip').hidden).toBe(false);
+    expect(part('chip').style.transform).toBe('translate(100px, 292px)');
+    expect(anim()).toBe('off');
+  });
+
+  it('hides the chip when an element touches the free area only by an edge', async () => {
+    await hoverOne();
+    setRect(byId('one'), { x: 100, y: -80, width: 200, height: 80 });
+    await frame();
+    expect(part('chip').hidden).toBe(true);
+  });
+});
+
 describe('chip and the reserved panels', () => {
   const chipX = () => Number(/translate\((-?[\d.]+)px/.exec(part('chip').style.transform)?.[1]);
 
   it('stays right of the left panel for an element at the left edge', async () => {
-    setRect(byId('one'), { x: 0, y: 200, width: 200, height: 80 });
+    setRect(byId('one'), { x: 0, y: 200, width: 400, height: 80 });
     bundle.ctx.setInset('left', 340);
     await hoverOne();
     expect(chipX()).toBeGreaterThanOrEqual(340);
   });
 
   it('moves out from under a panel that opens while the chip is shown', async () => {
-    setRect(byId('one'), { x: 0, y: 200, width: 200, height: 80 });
+    setRect(byId('one'), { x: 0, y: 200, width: 400, height: 80 });
     await hoverOne();
     bundle.ctx.setInset('left', 340);
     await frame();

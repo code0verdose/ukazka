@@ -100,15 +100,17 @@ export function createOverlayContext(options: BootOptions): ContextBundle {
       host.style.setProperty(`--uk-inset-${side}`, `${px}px`);
     },
     isOverlayNode: (node) => node !== null && (node === host || node.getRootNode() === root),
-    place(anchor, size, prefer, placeOptions) {
+    freeArea() {
       const view = viewportSize();
-      const free = {
+      return {
         x: insets.left,
         y: 0,
         width: Math.max(0, view.width - insets.left - insets.right),
         height: Math.max(0, view.height - insets.bottom),
       };
-      return placePopover(anchor, size, free, prefer, placeOptions);
+    },
+    place(anchor, size, prefer, placeOptions) {
+      return placePopover(anchor, size, ctx.freeArea(), prefer, placeOptions);
     },
   };
 

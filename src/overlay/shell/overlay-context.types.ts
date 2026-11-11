@@ -129,6 +129,8 @@ export interface OverlayContext {
    */
   setInset(side: 'left' | 'right' | 'bottom', px: number): void;
   isOverlayNode(node: Node | null): boolean;
+  /** The part of the window left free by the reserved insets. */
+  freeArea(): Box;
   /** `placePopover` inside the free area: the window minus the insets reserved with `setInset`. */
   place(anchor: Box, size: Size, prefer?: readonly Side[], options?: PlaceOptions): Placement;
 }

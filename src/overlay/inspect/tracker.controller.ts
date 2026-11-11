@@ -25,6 +25,11 @@ interface ChipCache {
 
 type ChipSide = 'top' | 'bottom';
 
+/** Whether the boxes share an area; touching edges do not count. */
+function overlaps(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
 function formatSize(rect: Box): string {
   const { sizeSeparator } = INSPECT_STRINGS;
   return `${Math.round(rect.width)} ${sizeSeparator} ${Math.round(rect.height)}`;
@@ -118,6 +123,8 @@ export function createTracker(
         : null;
     const animate = hovered !== null && lastHovered !== null && hovered !== lastHovered;
     const placeChip = (size: Size) => {
+      // An element scrolled out of the free area has nothing to label; do not park the chip at the edge.
+      if (hoverRect && !overlaps(hoverRect, ctx.freeArea())) return null;
       const prefer: ChipSide[] = chipSide === 'top' ? ['top', 'bottom'] : ['bottom', 'top'];
       const placement = ctx.place(hoverRect ?? { x: 0, y: 0, width: 0, height: 0 }, size, prefer, {
         gap: SIZES.chipGap,

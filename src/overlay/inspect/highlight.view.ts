@@ -22,8 +22,11 @@ export interface HighlightFrame {
   selected: Box | null;
   /** The target changed: glide to the new place. Otherwise geometry is applied at once. */
   animate: boolean;
-  /** Where the chip goes, given its size. Called after the chip text is up to date. */
-  placeChip(size: Size): { x: number; y: number };
+  /**
+   * Where the chip goes, given its size; null hides it (the element is wholly outside the free
+   * area). Called after the chip text is up to date.
+   */
+  placeChip(size: Size): { x: number; y: number } | null;
 }
 
 export interface HighlightView {
@@ -149,6 +152,8 @@ export function createHighlightView(container: HTMLElement): HighlightView {
           measured = { width: chip.element.offsetWidth, height: chip.element.offsetHeight };
         }
         chipAt = placeChip(measured);
+        // The unhide above is only for measuring; a chip that goes nowhere stays hidden.
+        if (!chipAt) chip.element.hidden = true;
       }
 
       const marginBox =
