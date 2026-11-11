@@ -1,8 +1,16 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { withFileLock } from './note-lock.util';
+import { dropIfStale, withFileLock } from './note-lock.util';
 
 describe('withFileLock', () => {
   let dir: string;
@@ -63,6 +71,87 @@ describe('withFileLock', () => {
 
     expect(result).toBe('ok');
     expect(existsSync(lock)).toBe(false);
+  });
+
+  describe('dropIfStale', () => {
+    const makeStale = () => {
+      writeFileSync(lock, JSON.stringify({ owner: 'dead' }));
+      const old = new Date(Date.now() - 20_000);
+      utimesSync(lock, old, old);
+    };
+
+    it('removes a stale lock and reports that the next attempt may go', async () => {
+      makeStale();
+
+      expect(await dropIfStale(lock, 10_000)).toBe(true);
+      expect(readdirSync(dir)).toEqual([]);
+    });
+
+    it('keeps a fresh lock', async () => {
+      writeFileSync(lock, '{}');
+
+      expect(await dropIfStale(lock, 10_000)).toBe(false);
+      expect(existsSync(lock)).toBe(true);
+    });
+
+    it('does not remove the fresh lock a faster contender put in place of the stale one', async () => {
+      // This contender has already judged the file stale when the other one swaps it for its own.
+      makeStale();
+      const swap = async () => {
+        rmSync(lock);
+        writeFileSync(lock, JSON.stringify({ owner: 'fast contender' }));
+      };
+
+      const result = await dropIfStale(lock, 10_000, swap);
+
+      expect(result).toBe(false);
+      expect(JSON.parse(readFileSync(lock, 'utf8'))).toEqual({ owner: 'fast contender' });
+      expect(readdirSync(dir)).toEqual(['0001.json.lock']);
+    });
+
+    it('treats a lock that vanished meanwhile as free', async () => {
+      makeStale();
+
+      expect(await dropIfStale(lock, 10_000, async () => rmSync(lock))).toBe(true);
+    });
+  });
+
+  it('keeps contenders for a stale lock out of each other critical sections', async () => {
+    for (let round = 0; round < 5; round += 1) {
+      writeFileSync(lock, '{}');
+      const old = new Date(Date.now() - 20_000);
+      utimesSync(lock, old, old);
+      let inside = 0;
+      let peak = 0;
+
+      await Promise.all(
+        Array.from({ length: 12 }, () =>
+          withFileLock(
+            target,
+            async () => {
+              inside += 1;
+              peak = Math.max(peak, inside);
+              await new Promise((resolve) => setTimeout(resolve, 5));
+              inside -= 1;
+            },
+            { staleMs: 10_000, timeoutMs: 5000, retryMs: 2 },
+          ),
+        ),
+      );
+
+      expect(peak).toBe(1);
+    }
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  it('leaves no renamed stale files behind after a takeover', async () => {
+    writeFileSync(lock, '{}');
+    const old = new Date(Date.now() - 20_000);
+    utimesSync(lock, old, old);
+
+    await withFileLock(target, async () => undefined, { staleMs: 10_000 });
+
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   it('fails with a clear error after the wait limit and keeps the foreign lock', async () => {

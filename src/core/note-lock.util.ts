@@ -10,18 +10,66 @@ export interface FileLockOptions {
   retryMs?: number;
 }
 
+/** Suffix of the file that serialises the removal of an abandoned lock. */
+export const REAPER_SUFFIX = '.reaper';
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Removes the lock file when it is older than `staleMs`; true when the next attempt may go. */
-async function dropIfStale(lockPath: string, staleMs: number): Promise<boolean> {
+const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
+
+async function ageOf(path: string): Promise<number | null> {
   try {
-    const info = await stat(lockPath);
-    if (Date.now() - info.mtimeMs <= staleMs) return false;
-    await unlink(lockPath);
+    return Date.now() - (await stat(path)).mtimeMs;
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+}
+
+/** Takes the right to remove abandoned locks of one note; false when someone else holds it. */
+async function acquireReaper(reaperPath: string, staleMs: number): Promise<boolean> {
+  try {
+    await (await open(reaperPath, 'wx')).close();
     return true;
   } catch (error) {
-    // Vanished meanwhile: the holder finished, so the next attempt may succeed.
-    return (error as NodeJS.ErrnoException).code === 'ENOENT';
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    // A reaper that died mid-removal must not block the note forever.
+    if (((await ageOf(reaperPath)) ?? 0) > staleMs) await unlink(reaperPath).catch(() => undefined);
+    return false;
+  }
+}
+
+/**
+ * Removes the lock file when it is older than `staleMs`; true when the next attempt may go.
+ *
+ * Several contenders can judge the same file stale. If each simply deleted it by name, a slow one
+ * would delete the fresh lock that a faster one had put in its place. So only one contender at a
+ * time may remove a lock (`<lock>.reaper`, created with `wx`), and it looks at the file again
+ * after taking that right: a lock that is fresh by then is left alone.
+ * `beforeRemove` runs after the right is taken, before the second look (a seam for tests).
+ */
+export async function dropIfStale(
+  lockPath: string,
+  staleMs: number,
+  beforeRemove?: () => Promise<void>,
+): Promise<boolean> {
+  const firstLook = await ageOf(lockPath);
+  if (firstLook === null) return true;
+  if (firstLook <= staleMs) return false;
+
+  const reaperPath = `${lockPath}${REAPER_SUFFIX}`;
+  if (!(await acquireReaper(reaperPath, staleMs))) return false;
+  try {
+    await beforeRemove?.();
+    const secondLook = await ageOf(lockPath);
+    if (secondLook === null) return true;
+    if (secondLook <= staleMs) return false;
+    await unlink(lockPath).catch((error) => {
+      if (!isMissing(error)) throw error;
+    });
+    return true;
+  } finally {
+    await unlink(reaperPath).catch(() => undefined);
   }
 }
 
