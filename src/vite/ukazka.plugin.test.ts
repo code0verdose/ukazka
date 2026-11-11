@@ -113,6 +113,15 @@ describe('ukazka plugin: index.html', () => {
       'data-hotkey': 'Alt+U',
     });
   });
+
+  it('passes the idle opacity as a data attribute, zero included', () => {
+    const attrsOf = (idleOpacity?: number) =>
+      (ukazka({ idleOpacity }).transformIndexHtml as IndexHtmlFn)('')[0]?.attrs;
+
+    expect(attrsOf(0.7)).toMatchObject({ 'data-idle-opacity': '0.7' });
+    expect(attrsOf(1)).toMatchObject({ 'data-idle-opacity': '1' });
+    expect(attrsOf()).not.toHaveProperty('data-idle-opacity');
+  });
 });
 
 describe('ukazka plugin: dev server', () => {

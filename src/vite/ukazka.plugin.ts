@@ -14,6 +14,11 @@ export interface UkazkaViteOptions {
   accent?: string;
   /** Hotkey that toggles the overlay, e.g. "Alt+U". */
   hotkey?: string;
+  /**
+   * Opacity of the dock, breadcrumbs and panels while nothing hovers or focuses them,
+   * from 0.2 to 1. Defaults to 0.5; 1 keeps them solid.
+   */
+  idleOpacity?: number;
   /** Path to the overlay bundle. Defaults to "overlay.js" next to the plugin. */
   overlayFile?: string;
 }
@@ -102,6 +107,9 @@ export function ukazka(options: UkazkaViteOptions = {}): Plugin {
       };
       if (options.accent) attrs['data-accent'] = options.accent;
       if (options.hotkey) attrs['data-hotkey'] = options.hotkey;
+      if (options.idleOpacity !== undefined) {
+        attrs['data-idle-opacity'] = String(options.idleOpacity);
+      }
       const script: HtmlTagDescriptor = { tag: 'script', attrs, injectTo: 'body' };
       return [script];
     },
