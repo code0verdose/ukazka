@@ -6,6 +6,7 @@ import { NotesTransportError } from '../transport';
 import { NOTES_STRINGS } from './notes.strings.constant';
 import { NOTES_CSS } from './notes.styles';
 import {
+  eventually,
   type FakeTransport,
   fakeTransport,
   makeNote,
@@ -286,8 +287,7 @@ describe('accepting and returning', () => {
       value: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => file }] },
     });
     field().dispatchEvent(paste);
-    await tick();
-    expect(root().querySelectorAll('.cmp-tray li')).toHaveLength(1);
+    await eventually(() => expect(root().querySelectorAll('.cmp-tray li')).toHaveLength(1));
   });
 });
 

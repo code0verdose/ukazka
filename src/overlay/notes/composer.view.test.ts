@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIMITS } from '../../shared';
 import { type Composer, type ComposerOptions, createComposer } from './composer.view';
 import { NOTES_STRINGS } from './notes.strings.constant';
-import { tick } from './notes.test-helpers';
+import { eventually, tick } from './notes.test-helpers';
 
 let composer: Composer | null = null;
 
@@ -123,9 +123,9 @@ describe('sending', () => {
     mount({ onSubmit });
     type('hello');
     paste(png());
-    await tick();
+    await eventually(() => expect(document.querySelectorAll('.cmp-tray li')).toHaveLength(1));
     press('Enter');
-    await tick();
+    await eventually(() => expect(message().textContent).toBe(NOTES_STRINGS.errors.generic));
     expect(field().value).toBe('hello');
     expect(document.querySelectorAll('.cmp-tray li')).toHaveLength(1);
     expect(message().textContent).toBe(NOTES_STRINGS.errors.generic);
@@ -180,7 +180,7 @@ describe('pictures', () => {
     const onSubmit = vi.fn(async () => {});
     mount({ onSubmit });
     expect(paste(png()).defaultPrevented).toBe(true);
-    await tick();
+    await eventually(() => expect(document.querySelectorAll('.cmp-tray li')).toHaveLength(1));
     const items = document.querySelectorAll('.cmp-tray li');
     expect(items).toHaveLength(1);
     expect(items[0]?.querySelector('img')?.getAttribute('alt')).toBe(NOTES_STRINGS.imageAlt(1));
@@ -189,7 +189,7 @@ describe('pictures', () => {
     );
     type('see');
     press('Enter');
-    await tick();
+    await eventually(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit).toHaveBeenCalledWith({
       text: 'see',
       attachments: [{ mime: 'image/png', dataBase64: 'AAAAAA==' }],
@@ -199,7 +199,7 @@ describe('pictures', () => {
   it('the remove button drops the picture', async () => {
     mount();
     paste(png());
-    await tick();
+    await eventually(() => expect(document.querySelectorAll('.cmp-tray li')).toHaveLength(1));
     (document.querySelector('.cmp-tray button') as HTMLButtonElement).click();
     expect(document.querySelectorAll('.cmp-tray li')).toHaveLength(0);
     expect((document.querySelector('.cmp-tray') as HTMLElement).hidden).toBe(true);
@@ -208,9 +208,13 @@ describe('pictures', () => {
   it('refuses a fifth picture, a big one and a wrong type with a clear message', async () => {
     mount();
     for (let i = 0; i < LIMITS.attachmentsPerMessage; i++) paste(png(`${i}.png`));
-    await tick();
+    await eventually(() =>
+      expect(document.querySelectorAll('.cmp-tray li')).toHaveLength(LIMITS.attachmentsPerMessage),
+    );
     paste(png('5.png'));
-    await tick();
+    await eventually(() =>
+      expect(message().textContent).toBe(NOTES_STRINGS.imageTooMany(LIMITS.attachmentsPerMessage)),
+    );
     expect(document.querySelectorAll('.cmp-tray li')).toHaveLength(LIMITS.attachmentsPerMessage);
     expect(message().textContent).toBe(NOTES_STRINGS.imageTooMany(LIMITS.attachmentsPerMessage));
 

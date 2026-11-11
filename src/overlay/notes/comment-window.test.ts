@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NotesTransportError } from '../transport';
 import { NOTES_STRINGS } from './notes.strings.constant';
 import {
+  eventually,
   type FakeTransport,
   fakeTransport,
   makeNote,
@@ -142,10 +143,11 @@ describe('sending', () => {
       value: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => file }] },
     });
     field()?.dispatchEvent(paste);
-    await tick();
+    await eventually(() => expect(root().querySelectorAll('.cmp-tray li')).toHaveLength(1));
     press('Enter', field() as HTMLElement, { key: 'Enter' });
-    await tick();
-    expect(received.attachments).toEqual([{ mime: 'image/png', dataBase64: 'AAAAAA==' }]);
+    await eventually(() =>
+      expect(received.attachments).toEqual([{ mime: 'image/png', dataBase64: 'AAAAAA==' }]),
+    );
   });
 
   it('does not take pictures when the transport has no attachments', () => {

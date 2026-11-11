@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import type { Note, NoteEvent, NoteStatus } from '../../shared';
 import { setupInspect } from '../inspect';
 import { attachKeyboard } from '../shell/keyboard.controller';
@@ -86,6 +87,13 @@ export const addressSettled = () =>
   new Promise<void>((resolve) => setTimeout(resolve, LOCATION_POLL_MS + 40));
 
 export const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 15));
+
+/**
+ * Waits until the assertion stops throwing. For work that finishes on its own schedule,
+ * such as reading a pasted file: a fixed pause is too short on a busy machine.
+ */
+export const eventually = (assertion: () => void) =>
+  vi.waitFor(assertion, { timeout: 2000, interval: 5 });
 
 /** The overlay with the inspector and the notes module, wired the way `boot` wires them. */
 export function mountNotes(transport: NotesTransport = fakeTransport()) {
