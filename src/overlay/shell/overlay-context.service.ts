@@ -63,6 +63,8 @@ export function createOverlayContext(options: BootOptions): ContextBundle {
 
   const badge = createStore<BadgeState>({ count: 0, review: false });
 
+  const insets = { left: 0, right: 0, bottom: 0 };
+
   const ctx: OverlayContext = {
     host,
     root,
@@ -87,10 +89,21 @@ export function createOverlayContext(options: BootOptions): ContextBundle {
       };
     },
     setBadge: (count, review) => badge.set({ count, review }),
-    setInset: (side, px) => host.style.setProperty(`--uk-inset-${side}`, `${px}px`),
+    setInset(side, px) {
+      insets[side] = px;
+      host.style.setProperty(`--uk-inset-${side}`, `${px}px`);
+    },
     isOverlayNode: (node) => node !== null && (node === host || node.getRootNode() === root),
-    place: (anchor, size, prefer, placeOptions) =>
-      placePopover(anchor, size, viewportSize(), prefer, placeOptions),
+    place(anchor, size, prefer, placeOptions) {
+      const view = viewportSize();
+      const free = {
+        x: insets.left,
+        y: 0,
+        width: Math.max(0, view.width - insets.left - insets.right),
+        height: Math.max(0, view.height - insets.bottom),
+      };
+      return placePopover(anchor, size, free, prefer, placeOptions);
+    },
   };
 
   // Leaving the mode clears everything the mode produced.

@@ -10,24 +10,30 @@ function clamp(value: number, min: number, max: number): number {
 
 /**
  * Picks the first side of the anchor where the popover fits entirely, aligned to the anchor and
- * clamped into the viewport. Pass the previously used side first to keep it sticky.
+ * clamped into the free area. Pass the previously used side first to keep it sticky. `area` is the
+ * viewport (a `Size`) or the part of it left free by the reserved panels (a `Box`); nothing is ever
+ * placed outside of it unless the popover is larger than the area itself.
  */
 export function placePopover(
   anchor: Box,
   size: Size,
-  viewport: Size,
+  area: Size | Box,
   prefer: readonly Side[] = DEFAULT_ORDER,
   options: PlaceOptions = {},
 ): Placement {
   const gap = options.gap ?? 8;
   const margin = options.margin ?? 8;
+  const left = 'x' in area ? area.x : 0;
+  const top = 'y' in area ? area.y : 0;
+  const right = left + area.width;
+  const bottom = top + area.height;
   const order = prefer.length > 0 ? prefer : DEFAULT_ORDER;
 
   const space: Record<Side, number> = {
-    right: viewport.width - (anchor.x + anchor.width) - margin,
-    left: anchor.x - margin,
-    bottom: viewport.height - (anchor.y + anchor.height) - margin,
-    top: anchor.y - margin,
+    right: right - (anchor.x + anchor.width) - margin,
+    left: anchor.x - left - margin,
+    bottom: bottom - (anchor.y + anchor.height) - margin,
+    top: anchor.y - top - margin,
   };
   const need: Record<Side, number> = {
     right: size.width + gap,
@@ -36,8 +42,10 @@ export function placePopover(
     top: size.height + gap,
   };
 
-  const alignX = clamp(anchor.x, margin, viewport.width - size.width - margin);
-  const alignY = clamp(anchor.y, margin, viewport.height - size.height - margin);
+  const clampX = (x: number) => clamp(x, left + margin, right - size.width - margin);
+  const clampY = (y: number) => clamp(y, top + margin, bottom - size.height - margin);
+  const alignX = clampX(anchor.x);
+  const alignY = clampY(anchor.y);
 
   function at(side: Side): Placement {
     switch (side) {
@@ -53,15 +61,19 @@ export function placePopover(
   }
 
   const fits = order.find((side) => space[side] >= need[side]);
-  if (fits) return at(fits);
+  if (fits) {
+    // An anchor that lies partly under a reserved panel may still push the popover into it.
+    const placed = at(fits);
+    return { x: clampX(placed.x), y: clampY(placed.y), side: fits };
+  }
 
   if (options.fallback === 'inside') return { x: alignX, y: alignY, side: 'inside' };
 
   const best = order.reduce((a, b) => (space[b] > space[a] ? b : a));
   const placed = at(best);
   return {
-    x: clamp(placed.x, margin, viewport.width - size.width - margin),
-    y: clamp(placed.y, margin, viewport.height - size.height - margin),
+    x: clampX(placed.x),
+    y: clampY(placed.y),
     side: best,
   };
 }

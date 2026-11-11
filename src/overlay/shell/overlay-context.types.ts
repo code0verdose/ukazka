@@ -97,7 +97,7 @@ export interface Placement {
 export interface PlaceOptions {
   /** Distance between the anchor and the popover. Default 8. */
   gap?: number;
-  /** Minimal distance to the viewport edge. Default 8. */
+  /** Minimal distance to the edge of the free area. Default 8. */
   margin?: number;
   /** Where to go when no preferred side fits. `best`: the roomiest side; `inside`: top-left corner of the anchor. */
   fallback?: 'best' | 'inside';
@@ -127,7 +127,7 @@ export interface OverlayContext {
    */
   setInset(side: 'left' | 'right' | 'bottom', px: number): void;
   isOverlayNode(node: Node | null): boolean;
-  /** `placePopover` against the current window size. */
+  /** `placePopover` inside the free area: the window minus the insets reserved with `setInset`. */
   place(anchor: Box, size: Size, prefer?: readonly Side[], options?: PlaceOptions): Placement;
 }
 

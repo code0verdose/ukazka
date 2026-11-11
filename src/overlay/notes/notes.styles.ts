@@ -9,7 +9,8 @@ const WINDOW_CSS = `
   position: absolute;
   left: 0;
   top: 0;
-  max-height: calc(100vh - 16px);
+  /* The free area: the window minus the strip at the bottom, with the placement margin. */
+  max-height: calc(100vh - var(--uk-inset-bottom, 0px) - 16px);
   pointer-events: auto;
   outline: none;
 }
@@ -214,7 +215,7 @@ const THREAD_CSS = `
   border-radius: var(--uk-radius-control);
 }
 .msg-files { margin-top: 8px; font-size: var(--uk-font-small); }
-.msg-files li { overflow-wrap: anywhere; }
+.file-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .win-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px ${PAD}px ${PAD}px; }
 .win-actions .cmp { flex: 1; padding: 0; }
@@ -323,7 +324,7 @@ const PANEL_CSS = `
   padding: 0 ${SIZES.noteRowPaddingX}px ${SIZES.noteRowPaddingY}px calc(${SIZES.noteRowPaddingX}px + 32px + 8px);
 }
 .row-answer-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.row-files { overflow-wrap: anywhere; font-size: var(--uk-font-small); }
+.row-files { font-size: var(--uk-font-small); }
 `;
 
 export const NOTES_CSS = `${WINDOW_CSS}${COMPOSER_CSS}${PIN_CSS}${THREAD_CSS}${PANEL_CSS}`;

@@ -1,6 +1,7 @@
 import type { Message } from '../../shared';
 import { h } from '../shell/dom.util';
 import type { NotesTransport } from '../transport';
+import { createFileItem } from './file-item.view';
 import { formatTime } from './format-time.util';
 import { NOTES_STRINGS } from './notes.strings.constant';
 
@@ -42,7 +43,7 @@ export function createMessageView(message: Message, transport: NotesTransport): 
         h(
           'ul',
           {},
-          message.files.map((file) => h('li', { class: 'uk-mono' }, [file])),
+          message.files.map((file) => createFileItem(file)),
         ),
       ])
     : null;

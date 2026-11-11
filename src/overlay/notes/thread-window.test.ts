@@ -4,6 +4,7 @@ import { applyAction, type Note, type UserAction } from '../../shared';
 import { frame, setRect } from '../inspect/inspect.test-helpers';
 import { NotesTransportError } from '../transport';
 import { NOTES_STRINGS } from './notes.strings.constant';
+import { NOTES_CSS } from './notes.styles';
 import {
   type FakeTransport,
   fakeTransport,
@@ -328,5 +329,49 @@ describe('Esc and focus', () => {
     await start([makeNote(1, 'review')]);
     pin(1)?.click();
     expect(dialog()?.contains(root().activeElement)).toBe(true);
+  });
+});
+
+describe('long conversation', () => {
+  const LONG_FILE = 'examples/vite-react/src/components/sections/hero.component.tsx';
+
+  it('scrolls only the message list: header, status and buttons stay outside of it', async () => {
+    const long = withThread(makeNote(1, 'review'));
+    long.thread = [
+      ...long.thread,
+      ...Array.from({ length: 30 }, (_, i) => ({
+        author: 'agent' as const,
+        agent: 'claude',
+        kind: 'comment' as const,
+        text: `line ${i}`,
+        at: '2026-11-11T10:30:00.000Z',
+      })),
+    ];
+    await start([long]);
+    pin(1)?.click();
+    const body = root().querySelector('.win-body') as HTMLElement;
+    expect(body.querySelectorAll('.msg').length).toBeGreaterThan(30);
+    for (const part of ['.win-head', '.win-status', '.win-actions']) {
+      const element = root().querySelector(part) as HTMLElement;
+      expect(element).not.toBeNull();
+      expect(body.contains(element)).toBe(false);
+    }
+  });
+
+  it('limits the window to the free area: the window minus the bottom strip and the margins', () => {
+    expect(NOTES_CSS).toMatch(
+      /\.win \{[^}]*max-height: calc\(100vh - var\(--uk-inset-bottom, 0px\) - 16px\)/,
+    );
+    expect(NOTES_CSS).toMatch(/\.win-body \{[^}]*overflow: auto/);
+  });
+
+  it('shows changed files by the end of the path, the full path in the title', async () => {
+    const note = withThread(makeNote(1, 'review'));
+    note.thread = note.thread.map((m) => (m.author === 'agent' ? { ...m, files: [LONG_FILE] } : m));
+    await start([note]);
+    pin(1)?.click();
+    const item = root().querySelector<HTMLElement>('.msg-files li');
+    expect(item?.textContent).toBe('…/sections/hero.component.tsx');
+    expect(item?.title).toBe(LONG_FILE);
   });
 });

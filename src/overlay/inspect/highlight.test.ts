@@ -188,3 +188,22 @@ describe('selected frame', () => {
     expect(part('selected').hidden).toBe(true);
   });
 });
+
+describe('chip and the reserved panels', () => {
+  const chipX = () => Number(/translate\((-?[\d.]+)px/.exec(part('chip').style.transform)?.[1]);
+
+  it('stays right of the left panel for an element at the left edge', async () => {
+    setRect(byId('one'), { x: 0, y: 200, width: 200, height: 80 });
+    bundle.ctx.setInset('left', 340);
+    await hoverOne();
+    expect(chipX()).toBeGreaterThanOrEqual(340);
+  });
+
+  it('moves out from under a panel that opens while the chip is shown', async () => {
+    setRect(byId('one'), { x: 0, y: 200, width: 200, height: 80 });
+    await hoverOne();
+    bundle.ctx.setInset('left', 340);
+    await frame();
+    expect(chipX()).toBeGreaterThanOrEqual(340);
+  });
+});

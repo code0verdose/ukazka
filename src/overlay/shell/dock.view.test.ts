@@ -242,6 +242,19 @@ describe('context helpers', () => {
     expect(result.side).toBe('right');
   });
 
+  it('places popovers inside the window minus the reserved insets', () => {
+    vi.stubGlobal('innerWidth', 1000);
+    vi.stubGlobal('innerHeight', 800);
+    bundle.ctx.setInset('left', 340);
+    bundle.ctx.setInset('right', 380);
+    bundle.ctx.setInset('bottom', 34);
+    const size = { width: 200, height: 100 };
+    const result = bundle.ctx.place({ x: 0, y: 760, width: 50, height: 30 }, size);
+    expect(result.x).toBeGreaterThanOrEqual(340);
+    expect(result.x + size.width).toBeLessThanOrEqual(1000 - 380);
+    expect(result.y + size.height).toBeLessThanOrEqual(800 - 34);
+  });
+
   it('falls back to the default accent for an invalid color', () => {
     bundle.destroy();
     vi.stubGlobal('CSS', { supports: () => false });

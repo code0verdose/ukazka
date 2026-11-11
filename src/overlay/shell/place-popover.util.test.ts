@@ -89,3 +89,46 @@ describe('placePopover', () => {
     expect(placePopover(anchor, size, viewport, []).side).toBe('right');
   });
 });
+
+describe('placePopover inside a free area', () => {
+  // A 340px panel on the left, a 380px panel on the right and a 34px strip at the bottom.
+  const free = { x: 340, y: 0, width: 280, height: 766 };
+  const small = { width: 200, height: 100 };
+  const isInside = (p: { x: number; y: number }) =>
+    p.x >= free.x &&
+    p.y >= free.y &&
+    p.x + small.width <= free.x + free.width &&
+    p.y + small.height <= free.y + free.height;
+
+  it('never puts a popover under the left panel', () => {
+    const anchor = { x: 0, y: 200, width: 100, height: 40 };
+    const result = placePopover(anchor, small, free);
+    expect(result.x).toBeGreaterThanOrEqual(free.x + 8);
+  });
+
+  it('never puts a popover over the strip at the bottom', () => {
+    const anchor = { x: 400, y: 740, width: 100, height: 20 };
+    const result = placePopover(anchor, small, free);
+    expect(result.y + small.height).toBeLessThanOrEqual(free.y + free.height - 8);
+  });
+
+  it('keeps every placement inside the area wherever the anchor is', () => {
+    for (const x of [0, 340, 500, 900]) {
+      for (const y of [0, 300, 700, 790]) {
+        const result = placePopover({ x, y, width: 60, height: 30 }, small, free);
+        expect(isInside(result)).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the inside fallback within the area', () => {
+    const result = placePopover(
+      { x: 0, y: 0, width: 900, height: 900 },
+      { width: 100, height: 40 },
+      free,
+      ['right'],
+      { fallback: 'inside' },
+    );
+    expect(result).toEqual({ x: 348, y: 8, side: 'inside' });
+  });
+});
