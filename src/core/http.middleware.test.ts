@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -647,6 +648,38 @@ describe('ukazka http handler', () => {
       await handler.close();
 
       await ended;
+    });
+
+    it('leaves nothing behind when the client goes away while the service is starting', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const req = Object.assign(new EventEmitter(), {
+        url: '/__ukazka/api/events',
+        method: 'GET',
+        headers: { host: 'localhost:5173' },
+        socket: { remoteAddress: '127.0.0.1' },
+        destroyed: false,
+      });
+      const res = Object.assign(new EventEmitter(), {
+        headersSent: false,
+        statusCode: 200,
+        setHeader: vi.fn(),
+        writeHead: vi.fn(),
+        write: vi.fn(),
+        end: vi.fn(),
+      });
+
+      // The first await inside the route is the start of the service; the client leaves there.
+      handler.handle(req as unknown as IncomingMessage, res as never);
+      req.destroyed = true;
+      req.emit('close');
+      res.emit('close');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      vi.advanceTimersByTime(60_000);
+
+      expect(res.write).not.toHaveBeenCalled();
+      expect(res.writeHead).not.toHaveBeenCalled();
+      await handler.close();
+      expect(res.end).not.toHaveBeenCalled();
     });
 
     it('refuses a foreign host on the stream too', async () => {

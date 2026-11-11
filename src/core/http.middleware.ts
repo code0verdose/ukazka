@@ -177,8 +177,22 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
   }
 
   async function eventsRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    let unsubscribe: (() => void) | null = null;
+    let heartbeat: NodeJS.Timeout | null = null;
+    let released = false;
+    const release = () => {
+      released = true;
+      if (heartbeat) clearInterval(heartbeat);
+      unsubscribe?.();
+      streams.delete(res);
+    };
+    // Listen for the client leaving before the first await: it may leave while the service starts.
+    req.once('close', release);
+    res.once('close', release);
+
     await events.ensureStarted();
     if (closed) return notFound();
+    if (released || req.destroyed) return;
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
@@ -187,18 +201,8 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
     });
     res.write(': connected\n\n');
     streams.add(res);
-    let unsubscribe: (() => void) | null = null;
-    let released = false;
-    const heartbeat = setInterval(() => res.write(': ping\n\n'), SSE_HEARTBEAT_MS);
+    heartbeat = setInterval(() => res.write(': ping\n\n'), SSE_HEARTBEAT_MS);
     heartbeat.unref();
-    const release = () => {
-      released = true;
-      clearInterval(heartbeat);
-      unsubscribe?.();
-      streams.delete(res);
-    };
-    req.once('close', release);
-    res.once('close', release);
     // The snapshot of the current notes goes out first, then live changes follow.
     const stop = await events.subscribeWithSnapshot((event: NoteEvent) => {
       res.write(`event: note\ndata: ${JSON.stringify(event)}\n\n`);
