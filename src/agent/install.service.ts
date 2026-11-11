@@ -1,0 +1,110 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { ensureStorage } from '../core/storage.util';
+import { SKILL_DESCRIPTION, SKILL_NAME, WORKFLOW_BODY } from './workflow.template';
+
+export const AGENTS_SECTION_START = '<!-- ukazka:start -->';
+export const AGENTS_SECTION_END = '<!-- ukazka:end -->';
+
+const CODEX_AGENT_LINE =
+  'Перед командами `ukazka` выставь имя агента: `UKAZKA_AGENT=codex` (например, `UKAZKA_AGENT=codex npx ukazka list`).';
+
+export interface InstallOptions {
+  /** Project root: gets the project-level files and the storage directory. */
+  root: string;
+  /** Home directory for --global installs. Passed in so tests never touch the real one. */
+  homeDir: string;
+  /** Install for Claude Code. */
+  claude: boolean;
+  /** Install for Codex. */
+  codex: boolean;
+  /** Install into the home directory instead of the project. */
+  global: boolean;
+}
+
+export interface InstallResult {
+  /** Absolute paths of the files written, in write order. */
+  written: string[];
+}
+
+type Agent = 'claude' | 'codex';
+
+function bodyFor(agent: Agent): string {
+  return agent === 'codex' ? `${CODEX_AGENT_LINE}\n\n${WORKFLOW_BODY}` : WORKFLOW_BODY;
+}
+
+/** SKILL.md: YAML frontmatter plus the scenario. The description is quoted: it contains colons. */
+function renderSkill(agent: Agent): string {
+  return [
+    '---',
+    `name: ${SKILL_NAME}`,
+    `description: ${JSON.stringify(SKILL_DESCRIPTION)}`,
+    '---',
+    '',
+    bodyFor(agent),
+  ].join('\n');
+}
+
+function renderSection(): string {
+  return `${AGENTS_SECTION_START}\n${bodyFor('codex').trimEnd()}\n${AGENTS_SECTION_END}`;
+}
+
+/** Puts `section` into `text`: replaces a marked section, or appends one. */
+function mergeSection(text: string, section: string): string {
+  const start = text.indexOf(AGENTS_SECTION_START);
+  const end = text.indexOf(AGENTS_SECTION_END);
+  const hasStart = start !== -1;
+  const hasEnd = end !== -1;
+  if (hasStart !== hasEnd || (hasStart && end < start)) {
+    throw new Error(
+      `AGENTS.md has a damaged ukazka section (markers ${AGENTS_SECTION_START} and ${AGENTS_SECTION_END} must both be present, in this order). Fix or remove them by hand.`,
+    );
+  }
+  if (hasStart) {
+    return text.slice(0, start) + section + text.slice(end + AGENTS_SECTION_END.length);
+  }
+  if (text.length === 0) return `${section}\n`;
+  return `${text.replace(/\n*$/, '\n\n')}${section}\n`;
+}
+
+async function writeSkill(path: string, agent: Agent): Promise<void> {
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, renderSkill(agent));
+}
+
+async function writeAgentsSection(path: string): Promise<void> {
+  const current = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return '';
+    throw error;
+  });
+  await writeFile(path, mergeSection(current, renderSection()));
+}
+
+/**
+ * Installs the agent scenario.
+ * Project: a Claude skill in `.claude/skills/ukazka/` and a marked section in `AGENTS.md`.
+ * Global: skills in `~/.claude/skills/ukazka/` and `~/.codex/skills/ukazka/`.
+ */
+export async function installAgentCommands(options: InstallOptions): Promise<InstallResult> {
+  const written: string[] = [];
+  const base = options.global ? options.homeDir : options.root;
+
+  if (!options.global) await ensureStorage(options.root);
+
+  if (options.claude) {
+    const path = join(base, '.claude', 'skills', SKILL_NAME, 'SKILL.md');
+    await writeSkill(path, 'claude');
+    written.push(path);
+  }
+  if (options.codex && options.global) {
+    const path = join(base, '.codex', 'skills', SKILL_NAME, 'SKILL.md');
+    await writeSkill(path, 'codex');
+    written.push(path);
+  }
+  if (options.codex && !options.global) {
+    const path = join(base, 'AGENTS.md');
+    await writeAgentsSection(path);
+    written.push(path);
+  }
+  return { written };
+}
