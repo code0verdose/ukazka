@@ -21,7 +21,7 @@ function build(initial = [makeNote(1, 'open', '/'), makeNote(2, 'review', '/pric
   const transport = fakeTransport(initial);
   bundle = createOverlayContext({ transport });
   notes = createNotesStore(transport, modeSource());
-  anchors = createAnchorIndex();
+  anchors = createAnchorIndex(modeSource());
   thread = { open: vi.fn<(id: number) => void>() };
   const navigation = createNoteNavigation(bundle.ctx, notes, anchors, thread, deps);
   return navigation;
@@ -153,7 +153,7 @@ describe('after the page loaded', () => {
     };
     bundle = createOverlayContext({ transport });
     notes = createNotesStore(transport, modeSource());
-    anchors = createAnchorIndex();
+    anchors = createAnchorIndex(modeSource());
     thread = { open: vi.fn<(id: number) => void>() };
     createNoteNavigation(bundle.ctx, notes, anchors, thread, deps);
     await tick();

@@ -15,7 +15,7 @@ export function setupNotes(ctx: OverlayContext): void {
   ctx.addStyles(NOTES_CSS);
 
   const notes = createNotesStore(ctx.transport, ctx.store);
-  const anchors = createAnchorIndex();
+  const anchors = createAnchorIndex(ctx.store);
   const host = createWindowHost(ctx);
   const stopComment = setupCommentWindow(ctx, notes, host);
   const thread = setupThreadWindow(ctx, notes, anchors, host);

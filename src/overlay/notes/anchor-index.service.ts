@@ -1,5 +1,6 @@
 import type { Note } from '../../shared';
 import { resolveAnchor } from '../anchor';
+import type { ModeSource } from './mode-source.types';
 
 /** Quiet time after the last DOM change before elements are looked up again. */
 const SETTLE_MS = 150;
@@ -15,12 +16,15 @@ export interface AnchorIndex {
 /**
  * Finds the elements of notes by their anchors. The answer is cached per note; a removed element or
  * any change of the document (debounced) drops the cache, so a late-rendered element is picked up
- * and a vanished one is noticed without searching on every frame.
+ * and a vanished one is noticed without searching on every frame. The document is observed only
+ * while the mode is on (pins and the notes panel need it); each switch-on starts with an empty cache.
  */
-export function createAnchorIndex(): AnchorIndex {
+export function createAnchorIndex(mode: ModeSource): AnchorIndex {
   const cache = new Map<number, Element | null>();
   const listeners = new Set<() => void>();
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let observer: MutationObserver | null = null;
+  let destroyed = false;
 
   function settle(): void {
     timer = null;
@@ -28,14 +32,30 @@ export function createAnchorIndex(): AnchorIndex {
     for (const listener of [...listeners]) listener();
   }
 
-  const observer =
-    typeof MutationObserver === 'function'
-      ? new MutationObserver(() => {
-          if (timer !== null) clearTimeout(timer);
-          timer = setTimeout(settle, SETTLE_MS);
-        })
-      : null;
-  observer?.observe(document.documentElement, { childList: true, subtree: true });
+  function start(): void {
+    cache.clear();
+    if (observer || typeof MutationObserver !== 'function') return;
+    observer = new MutationObserver(() => {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(settle, SETTLE_MS);
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
+
+  function stop(): void {
+    observer?.disconnect();
+    observer = null;
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+    cache.clear();
+  }
+
+  if (mode.get().mode !== 'off') start();
+  const stopMode = mode.subscribe((state, prev) => {
+    if (destroyed || state.mode === prev.mode) return;
+    if (prev.mode === 'off') start();
+    else if (state.mode === 'off') stop();
+  });
 
   return {
     find(note) {
@@ -52,8 +72,9 @@ export function createAnchorIndex(): AnchorIndex {
       };
     },
     destroy() {
-      observer?.disconnect();
-      if (timer !== null) clearTimeout(timer);
+      destroyed = true;
+      stopMode();
+      stop();
       listeners.clear();
     },
   };

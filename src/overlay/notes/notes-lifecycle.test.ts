@@ -69,3 +69,19 @@ describe('destroy', () => {
     expect(bundle.ctx.root.querySelectorAll('.pin, [role=dialog]')).toHaveLength(0);
   });
 });
+
+describe('mode off', () => {
+  it('keeps the count on the button without a stream, then streams while the mode is on', async () => {
+    const transport = fakeTransport([makeNote(1, 'open'), makeNote(2, 'review')]);
+    bundle = mountNotes(transport);
+    bundle.ctx.store.set({ mode: 'off' });
+    expect(transport.listeners).toBe(0);
+    transport.impl.list = async () => [makeNote(1, 'open'), makeNote(2, 'review'), makeNote(3)];
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick();
+    expect(transport.listeners).toBe(0);
+    expect(bundle.badge.get()).toEqual({ count: 3, review: true });
+    bundle.ctx.store.set({ mode: 'inspect' });
+    expect(transport.listeners).toBe(1);
+  });
+});
