@@ -1,4 +1,13 @@
-import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import {
+  type FSWatcher,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  unlinkSync,
+  type watch,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -160,5 +169,138 @@ describe('note events service', () => {
 
     expect(extra).toEqual([]);
     expect(received).toHaveLength(1);
+  });
+});
+
+describe('note events service: failures', () => {
+  let root: string;
+  let warnings: string[];
+  const services: NoteEventsService[] = [];
+
+  const make = (extra: Partial<Parameters<typeof createNoteEventsService>[0]> = {}) => {
+    const service = createNoteEventsService({
+      root,
+      pollMs: 50,
+      debounceMs: 5,
+      onWarning: (message) => warnings.push(message),
+      ...extra,
+    });
+    services.push(service);
+    return service;
+  };
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'ukazka-events-fail-'));
+    warnings = [];
+  });
+
+  afterEach(async () => {
+    for (const service of services.splice(0)) await service.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('tries again after a failed start instead of caching the failure', async () => {
+    writeFileSync(join(root, '.ukazka'), 'a file where the storage directory should be');
+    const service = make();
+
+    await expect(service.ensureStarted()).rejects.toThrow();
+    await expect(service.ensureStarted()).rejects.toThrow();
+    rmSync(join(root, '.ukazka'));
+
+    await expect(service.ensureStarted()).resolves.toBeUndefined();
+  });
+
+  it('serves a stream request after the failure has been fixed', async () => {
+    writeFileSync(join(root, '.ukazka'), 'x');
+    const service = make();
+    await expect(service.subscribeWithSnapshot(() => undefined)).rejects.toThrow();
+    rmSync(join(root, '.ukazka'));
+    const note = await createNoteRepository({ root, onWarning: () => undefined }).create((id) =>
+      createNote(id, validCreateInput(), { at: AT }),
+    );
+    const got: NoteEvent[] = [];
+
+    await service.subscribeWithSnapshot((event) => got.push(event));
+
+    expect(got).toEqual([{ type: 'upsert', note }]);
+  });
+
+  it('warns once per cause when the start keeps failing', async () => {
+    writeFileSync(join(root, '.ukazka'), 'x');
+    const service = make();
+
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await service.ensureStarted().catch(() => undefined);
+    }
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/start/i);
+  });
+
+  it('reports a failing rescan once, keeps polling and recovers', async () => {
+    const service = make();
+    await service.ensureStarted();
+    const got: NoteEvent[] = [];
+    service.subscribe((event) => got.push(event));
+    const notesDir = join(root, '.ukazka', 'notes');
+    rmSync(notesDir, { recursive: true });
+    writeFileSync(notesDir, 'a file where the notes directory should be');
+
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/notes/);
+
+    rmSync(notesDir);
+    const note = await createNoteRepository({ root, onWarning: () => undefined }).create((id) =>
+      createNote(id, validCreateInput(), { at: AT }),
+    );
+    await waitFor(() => got.length > 0);
+
+    expect(got[0]).toEqual({ type: 'upsert', note });
+  });
+
+  describe('watcher', () => {
+    function fakeWatch() {
+      const installed: Array<{ watcher: FSWatcher; closed: boolean }> = [];
+      const watchFn = (() => {
+        const watcher = new EventEmitter() as FSWatcher;
+        const entry = { watcher, closed: false };
+        watcher.close = () => {
+          entry.closed = true;
+        };
+        installed.push(entry);
+        return watcher;
+      }) as unknown as typeof watch;
+      return { installed, watchFn };
+    }
+
+    it('installs a new watcher after the notes directory disappears and comes back', async () => {
+      const { installed, watchFn } = fakeWatch();
+      const service = make({ watchFn });
+      await service.ensureStarted();
+      expect(installed).toHaveLength(1);
+
+      rmSync(join(root, '.ukazka', 'notes'), { recursive: true });
+      await waitFor(() => installed[0]?.closed === true);
+      expect(installed).toHaveLength(1);
+
+      mkdirSync(join(root, '.ukazka', 'notes'));
+      await waitFor(() => installed.length === 2);
+
+      expect(installed[1]?.closed).toBe(false);
+    });
+
+    it('replaces a watcher that reported an error, and says so once', async () => {
+      const { installed, watchFn } = fakeWatch();
+      const service = make({ watchFn });
+      await service.ensureStarted();
+
+      installed[0]?.watcher.emit('error', new Error('EMFILE: too many open files'));
+      installed[0]?.watcher.emit('error', new Error('EMFILE: too many open files'));
+      await waitFor(() => installed.length === 2);
+
+      expect(installed[0]?.closed).toBe(true);
+      expect(warnings.filter((message) => message.includes('EMFILE'))).toHaveLength(1);
+    });
   });
 });

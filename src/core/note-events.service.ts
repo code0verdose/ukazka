@@ -1,5 +1,5 @@
 import { type FSWatcher, watch } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, stat } from 'node:fs/promises';
 import { NOTES_DIR, type Note, type NoteEvent } from '../shared';
 import { createNoteRepository } from './note.repository';
 import { storagePath } from './storage.util';
@@ -11,6 +11,8 @@ export interface NoteEventsOptions {
   /** Pause that merges a burst of file system events into one rescan. Default 25. */
   debounceMs?: number;
   onWarning?: (message: string) => void;
+  /** File watcher factory; tests replace it. Defaults to `fs.watch`. */
+  watchFn?: typeof watch;
 }
 
 export interface NoteEventsService {
@@ -39,6 +41,12 @@ export function createNoteEventsService(options: NoteEventsOptions): NoteEventsS
     root: options.root,
     ...(options.onWarning ? { onWarning: options.onWarning } : {}),
   });
+  const watchFn = options.watchFn ?? watch;
+  const dir = storagePath(options.root, NOTES_DIR);
+  const warn =
+    options.onWarning ?? ((message: string) => process.stderr.write(`ukazka: ${message}\n`));
+  /** Last message printed per kind of problem: the same cause is reported once until it clears. */
+  const reported = new Map<string, string>();
   const listeners = new Set<(event: NoteEvent) => void>();
   /** id → serialised note as last announced. */
   const known = new Map<number, string>();
@@ -46,10 +54,53 @@ export function createNoteEventsService(options: NoteEventsOptions): NoteEventsS
   let started: Promise<void> | null = null;
   let closed = false;
   let watcher: FSWatcher | null = null;
+  /** Identity of the directory the watcher was installed on. */
+  let watchedDir: string | null = null;
   let poll: NodeJS.Timeout | null = null;
   let pending: NodeJS.Timeout | null = null;
   let scanning: Promise<void> | null = null;
   let rescanRequested = false;
+
+  function reportOnce(kind: string, error: unknown, what: string): void {
+    const message = `${what}: ${error instanceof Error ? error.message : String(error)}`;
+    if (reported.get(kind) === message) return;
+    reported.set(kind, message);
+    warn(message);
+  }
+
+  function dropWatcher(): void {
+    watcher?.close();
+    watcher = null;
+    watchedDir = null;
+  }
+
+  /**
+   * Keeps one working watcher on the notes directory: installs it, replaces it after an error
+   * and after the directory was deleted and created again (the old watcher watches nothing).
+   */
+  async function ensureWatcher(): Promise<void> {
+    if (closed) return;
+    const info = await stat(dir).catch(() => null);
+    if (!info) {
+      dropWatcher();
+      return;
+    }
+    const identity = `${info.ino}:${info.birthtimeMs}`;
+    if (watcher && watchedDir === identity) return;
+    dropWatcher();
+    try {
+      const next = watchFn(dir, schedule);
+      next.on('error', (error) => {
+        reportOnce('watch', error, 'file watcher failed, replacing it');
+        if (watcher === next) dropWatcher();
+      });
+      watcher = next;
+      watchedDir = identity;
+      reported.delete('watch');
+    } catch (error) {
+      reportOnce('watch', error, 'cannot watch the notes directory, polling only');
+    }
+  }
 
   function emit(event: NoteEvent): void {
     for (const listener of [...listeners]) {
@@ -89,7 +140,13 @@ export function createNoteEventsService(options: NoteEventsOptions): NoteEventsS
       try {
         do {
           rescanRequested = false;
-          await scanOnce(true).catch(() => undefined);
+          try {
+            await scanOnce(true);
+            reported.delete('scan');
+          } catch (error) {
+            reportOnce('scan', error, 'cannot read the notes directory');
+          }
+          await ensureWatcher();
         } while (rescanRequested && !closed);
       } finally {
         scanning = null;
@@ -108,25 +165,24 @@ export function createNoteEventsService(options: NoteEventsOptions): NoteEventsS
   }
 
   async function start(): Promise<void> {
-    const dir = storagePath(options.root, NOTES_DIR);
     await mkdir(dir, { recursive: true });
     await scanOnce(false);
     if (closed) return;
-    try {
-      watcher = watch(dir, schedule);
-      watcher.on('error', () => undefined);
-    } catch {
-      // No watcher support: polling alone keeps working.
-    }
+    await ensureWatcher();
     poll = setInterval(schedule, pollMs);
     poll.unref();
     // Anything written between the snapshot and the watcher start.
     schedule();
   }
 
+  /** A failed start is forgotten, so the next request tries again; the cause is printed once. */
   function ensureStarted(): Promise<void> {
     if (closed) return Promise.resolve();
-    started ??= start();
+    started ??= start().catch((error: unknown) => {
+      started = null;
+      reportOnce('start', error, 'cannot start watching the notes directory');
+      throw error;
+    });
     return started;
   }
 
