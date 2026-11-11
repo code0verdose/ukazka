@@ -40,7 +40,7 @@ export function createAnchorIndex(): AnchorIndex {
   return {
     find(note) {
       const known = cache.get(note.id);
-      if (known === null || (known && known.isConnected)) return known;
+      if (known === null || known?.isConnected) return known;
       const found = resolveAnchor(note.anchor);
       cache.set(note.id, found);
       return found;
