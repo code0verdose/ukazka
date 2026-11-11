@@ -1,6 +1,7 @@
 import type { Message, Note } from '../../shared';
 import { h } from '../shell/dom.util';
 import { anchorSummary } from './anchor-summary.util';
+import { createFileItem } from './file-item.view';
 import { NOTES_STRINGS } from './notes.strings.constant';
 import { createStatusBadge } from './status-badge.view';
 
@@ -32,7 +33,9 @@ export function createNoteRow(note: Note, options: RowOptions, showAnswer: boole
       h('span', { class: 'row-meta' }, [
         createStatusBadge(note.status),
         h('span', { class: 'row-anchor uk-mono uk-dim' }, [summary.name]),
-        h('span', { class: 'row-page uk-mono uk-dim' }, [note.page.path]),
+        options.onThisPage
+          ? null
+          : h('span', { class: 'row-page uk-mono uk-dim' }, [note.page.path]),
       ]),
       options.onThisPage && options.missing
         ? h('span', { class: 'row-missing' }, [NOTES_STRINGS.elementMissing])
@@ -52,7 +55,7 @@ export function createNoteRow(note: Note, options: RowOptions, showAnswer: boole
           ? h(
               'ul',
               { class: 'row-files' },
-              answer.files.map((file) => h('li', { class: 'uk-mono' }, [file])),
+              answer.files.map((file) => createFileItem(file)),
             )
           : null,
       ])
