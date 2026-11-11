@@ -100,6 +100,54 @@ describe('note events service', () => {
     expect(warnings).toEqual([]);
   });
 
+  describe('subscribeWithSnapshot', () => {
+    it('hands the current state of every note to the new listener before any change', async () => {
+      const repo = writer();
+      const first = await repo.create((id) => createNote(id, validCreateInput(), { at: AT }));
+      const second = await repo.create((id) => createNote(id, validCreateInput(), { at: AT }));
+      await waitFor(() => received.length === 2);
+      const fresh: NoteEvent[] = [];
+
+      const unsubscribe = await service.subscribeWithSnapshot((event) => fresh.push(event));
+
+      expect(fresh).toEqual([
+        { type: 'upsert', note: first },
+        { type: 'upsert', note: second },
+      ]);
+      unsubscribe();
+    });
+
+    it('loses and duplicates nothing for a change made right after subscribing', async () => {
+      const repo = writer();
+      const note = await repo.create((id) => createNote(id, validCreateInput(), { at: AT }));
+      await waitFor(() => received.length === 1);
+      const fresh: NoteEvent[] = [];
+
+      await service.subscribeWithSnapshot((event) => fresh.push(event));
+      await repo.update(note.id, (current) =>
+        applyAction(current, { type: 'start' }, { at: AT, agent: 'claude' }),
+      );
+      await waitFor(() => fresh.length === 2);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+
+      expect(fresh.map((e) => e.type === 'upsert' && e.note.status)).toEqual([
+        'open',
+        'in_progress',
+      ]);
+    });
+
+    it('starts the service when it is not started yet', async () => {
+      const cold = createNoteEventsService({ root, pollMs: 100, onWarning: () => undefined });
+      const note = await writer().create((id) => createNote(id, validCreateInput(), { at: AT }));
+      const fresh: NoteEvent[] = [];
+
+      await cold.subscribeWithSnapshot((event) => fresh.push(event));
+      await cold.close();
+
+      expect(fresh).toEqual([{ type: 'upsert', note }]);
+    });
+  });
+
   it('stops delivering after unsubscribe and after close', async () => {
     const extra: NoteEvent[] = [];
     const unsubscribe = service.subscribe((event) => extra.push(event));

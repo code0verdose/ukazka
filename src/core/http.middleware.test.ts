@@ -436,14 +436,35 @@ describe('ukazka http handler', () => {
       await createNoteRepository({ root, onWarning: () => undefined }).update(note.id, (n) =>
         applyAction(n, { type: 'start' }, { at: new Date().toISOString(), agent: 'claude' }),
       );
-      await waitFor(() => chunks.join('').includes('event: note'));
+      await waitFor(() => chunks.join('').includes('"status":"in_progress"'));
 
-      const data = chunks
+      const events = chunks
         .join('')
         .split('\n')
-        .find((line) => line.startsWith('data: '));
-      const event = JSON.parse(data?.slice(6) ?? '{}');
-      expect(event).toMatchObject({ type: 'upsert', note: { id: note.id, status: 'in_progress' } });
+        .filter((line) => line.startsWith('data: '))
+        .map((line) => JSON.parse(line.slice(6)));
+      // The snapshot first, then the change.
+      expect(events.map((e) => e.note.status)).toEqual(['open', 'in_progress']);
+      expect(events[1]).toMatchObject({ type: 'upsert', note: { id: note.id } });
+    });
+
+    it('sends the current state of every note right after the connected line', async () => {
+      const first = await createViaApi();
+      const second = await createViaApi();
+
+      const { chunks } = await openStream();
+      await waitFor(() => (chunks.join('').match(/event: note/g) ?? []).length >= 2);
+
+      const text = chunks.join('');
+      expect(text.startsWith(': connected\n\n')).toBe(true);
+      const events = text
+        .split('\n')
+        .filter((line) => line.startsWith('data: '))
+        .map((line) => JSON.parse(line.slice(6)));
+      expect(events).toMatchObject([
+        { type: 'upsert', note: { id: first.id } },
+        { type: 'upsert', note: { id: second.id } },
+      ]);
     });
 
     it('sends a heartbeat comment every 25 seconds', async () => {

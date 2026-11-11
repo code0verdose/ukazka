@@ -170,18 +170,24 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
     });
     res.write(': connected\n\n');
     streams.add(res);
-    const unsubscribe = events.subscribe((event: NoteEvent) => {
-      res.write(`event: note\ndata: ${JSON.stringify(event)}\n\n`);
-    });
+    let unsubscribe: (() => void) | null = null;
+    let released = false;
     const heartbeat = setInterval(() => res.write(': ping\n\n'), SSE_HEARTBEAT_MS);
     heartbeat.unref();
     const release = () => {
+      released = true;
       clearInterval(heartbeat);
-      unsubscribe();
+      unsubscribe?.();
       streams.delete(res);
     };
     req.once('close', release);
     res.once('close', release);
+    // The snapshot of the current notes goes out first, then live changes follow.
+    const stop = await events.subscribeWithSnapshot((event: NoteEvent) => {
+      res.write(`event: note\ndata: ${JSON.stringify(event)}\n\n`);
+    });
+    unsubscribe = stop;
+    if (released) stop();
   }
 
   async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void> {

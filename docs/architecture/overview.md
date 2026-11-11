@@ -147,7 +147,7 @@ kebab-case и суффикс роли: `<описание>.<роль>.ts`. Эк�
 | `GET /api/notes` | — | `{ notes: Note[] }` — все, по возрастанию id |
 | `POST /api/notes` | `CreateNoteInput` | `201 { note }` |
 | `POST /api/notes/:id/actions` | `UserAction` | `{ note }`; `409` при недопустимом переходе |
-| `GET /api/events` | — | SSE: событие `note` с `NoteEvent`; комментарий-пульс раз в 25 с |
+| `GET /api/events` | — | SSE: событие `note` с `NoteEvent`; при подключении сразу после `: connected` отдаёт текущее состояние всех замечаний (`upsert` по каждому), затем изменения; комментарий-пульс раз в 25 с |
 | `GET /api/attachments/:file` | — | картинка |
 
 По HTTP доступны только действия разработчика: `accept`, `reopen`, `reply`, `edit`, `dismiss`. Действия

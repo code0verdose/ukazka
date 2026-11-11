@@ -18,6 +18,12 @@ export interface NoteEventsService {
   ensureStarted(): Promise<void>;
   /** Starts the service if needed. Returns a function that removes the listener. */
   subscribe(listener: (event: NoteEvent) => void): () => void;
+  /**
+   * Like `subscribe`, but first hands the listener the current state of every note as `upsert`
+   * events (ascending by id). Snapshot and subscription happen in one synchronous step, so no
+   * change falls between them and none is delivered twice.
+   */
+  subscribeWithSnapshot(listener: (event: NoteEvent) => void): Promise<() => void>;
   /** Stops watching and polling and forgets all listeners. */
   close(): Promise<void>;
 }
@@ -129,6 +135,21 @@ export function createNoteEventsService(options: NoteEventsOptions): NoteEventsS
     subscribe(listener) {
       listeners.add(listener);
       void ensureStarted().catch(() => undefined);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async subscribeWithSnapshot(listener) {
+      await ensureStarted();
+      // No await below: `known` only changes together with an emit, in the same synchronous
+      // step, so the snapshot plus the later events cover every state exactly once.
+      const snapshot = [...known.entries()].sort(([a], [b]) => a - b);
+      if (!closed) {
+        for (const [, serialised] of snapshot) {
+          listener({ type: 'upsert', note: JSON.parse(serialised) as Note });
+        }
+        listeners.add(listener);
+      }
       return () => {
         listeners.delete(listener);
       };
