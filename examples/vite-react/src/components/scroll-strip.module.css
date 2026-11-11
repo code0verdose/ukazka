@@ -1,0 +1,22 @@
+.section {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-md);
+}
+
+.strip {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  margin: 0;
+  padding: 0 0 var(--mantine-spacing-xs);
+  list-style: none;
+  overflow-x: auto;
+}
+
+.item {
+  flex: 0 0 200px;
+  padding: var(--mantine-spacing-lg) var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-blue-light);
+  white-space: nowrap;
+}

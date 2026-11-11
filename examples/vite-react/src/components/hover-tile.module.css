@@ -1,0 +1,42 @@
+.section {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-md);
+}
+
+.tile {
+  padding: var(--mantine-spacing-xl);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--mantine-color-gray-1);
+  transition: background 150ms ease;
+}
+
+.tile:hover {
+  background: var(--mantine-color-blue-1);
+}
+
+.caption {
+  margin: 0;
+}
+
+.hint {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    height 150ms ease;
+}
+
+.tile:hover .hint {
+  height: 1.5em;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .hint {
+    transition: none;
+  }
+}

@@ -1,0 +1,40 @@
+.section {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-md);
+}
+
+.form {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+}
+
+.fieldset {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: var(--mantine-radius-md);
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+.input {
+  padding: 8px 10px;
+  border: 1px solid var(--mantine-color-gray-4);
+  border-radius: var(--mantine-radius-sm);
+  font: inherit;
+}
+
+.submit {
+  justify-self: start;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--mantine-color-blue-6);
+  color: var(--mantine-color-white);
+  font: inherit;
+  cursor: pointer;
+}

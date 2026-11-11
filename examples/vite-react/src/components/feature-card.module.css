@@ -1,0 +1,22 @@
+.card {
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--mantine-color-gray-3);
+  border-radius: var(--mantine-radius-md);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-xs);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.text {
+  margin: var(--mantine-spacing-xs) 0 0;
+  color: var(--mantine-color-dimmed);
+}
