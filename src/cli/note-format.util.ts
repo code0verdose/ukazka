@@ -129,3 +129,12 @@ export function formatNote(note: Note, attachmentPath: (file: string) => string)
   for (const message of note.thread) rows.push(describeMessage(message));
   return rows.join('\n');
 }
+
+/** Like `formatNote`, but a note that cannot be formatted becomes one line: it must not hide the rest. */
+export function formatNoteSafely(note: Note, attachmentPath: (file: string) => string): string {
+  try {
+    return formatNote(note, attachmentPath);
+  } catch {
+    return `#${Number(note.id)} [${line(note.status)}] (запись повреждена, показать не удалось)`;
+  }
+}

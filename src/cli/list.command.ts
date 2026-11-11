@@ -3,7 +3,7 @@ import { CliUsageError } from './cli.errors';
 import { boolFlag, expectNoPositionals, stringFlag } from './cli-args.util';
 import type { CliCommandDefinition } from './cli-command.types';
 import { openStore } from './cli-store.util';
-import { formatNote, formatSummary, STATUS_ORDER } from './note-format.util';
+import { formatNoteSafely, formatSummary, STATUS_ORDER } from './note-format.util';
 
 function parseStatuses(raw: string): NoteStatus[] {
   return raw
@@ -61,7 +61,7 @@ export const listCommand: CliCommandDefinition = {
       );
       return 0;
     }
-    const blocks = shown.map((note) => formatNote(note, (file) => attachments.pathOf(file)));
+    const blocks = shown.map((note) => formatNoteSafely(note, (file) => attachments.pathOf(file)));
     context.stdout.write(`${blocks.join('\n\n')}\n\nСводка: ${summary}\n`);
     return 0;
   },

@@ -1,7 +1,8 @@
 import { mkdir, open, readdir, readFile, stat, unlink } from 'node:fs/promises';
-import { NOTES_DIR, type Note, NoteNotFoundError, type NoteStatus, UkazkaError } from '../shared';
+import { NOTES_DIR, type Note, NoteNotFoundError, UkazkaError } from '../shared';
 import { writeFileAtomic } from './atomic-write.util';
 import { type FileLockOptions, withFileLock } from './note-lock.util';
+import { assertNoteShape } from './note-shape.util';
 import { ensureStorage, storagePath } from './storage.util';
 
 export interface NoteRepositoryOptions {
@@ -27,15 +28,6 @@ export interface NoteRepository {
 }
 
 const FILE_PATTERN = /^(\d+)\.json$/;
-const STATUSES: readonly NoteStatus[] = [
-  'open',
-  'in_progress',
-  'question',
-  'review',
-  'done',
-  'dismissed',
-];
-
 /** In-process queue per file: concurrent updates of one note run one after another. */
 const queues = new Map<string, Promise<unknown>>();
 
@@ -43,21 +35,8 @@ function fileName(id: number): string {
   return `${String(id).padStart(4, '0')}.json`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** Cheap structural check: enough to trust the file as a note of this tool. */
 function parseNote(text: string, expectedId: number): Note {
-  const value: unknown = JSON.parse(text);
-  if (!isRecord(value)) throw new Error('not an object');
-  if (value.id !== expectedId) throw new Error(`id does not match the file name`);
-  if (!STATUSES.includes(value.status as NoteStatus)) throw new Error('unknown status');
-  if (!Array.isArray(value.thread) || value.thread.length === 0) throw new Error('empty thread');
-  if (!isRecord(value.anchor) || !isRecord(value.page) || !isRecord(value.viewport)) {
-    throw new Error('missing page, viewport or anchor');
-  }
-  return value as unknown as Note;
+  return assertNoteShape(JSON.parse(text), expectedId);
 }
 
 export function createNoteRepository(options: NoteRepositoryOptions): NoteRepository {

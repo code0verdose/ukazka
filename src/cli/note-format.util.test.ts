@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validCreateInput } from '../core/note-input.fixture';
 import { applyAction, createNote, type Note } from '../shared';
-import { formatNote, formatSummary, pluralSteps } from './note-format.util';
+import { formatNote, formatNoteSafely, formatSummary, pluralSteps } from './note-format.util';
 
 const AT = '2026-11-11T09:03:00.000Z';
 const abs = (file: string) => `/abs/.ukazka/attachments/${file}`;
@@ -227,5 +227,20 @@ describe('formatNote: hostile values', () => {
     const text = formatNote(note, (file) => `/abs/\u001b[31m${file}`);
 
     expect(text).not.toMatch(UNSAFE);
+  });
+});
+
+describe('formatNoteSafely', () => {
+  it('gives the same text as formatNote for a healthy note', () => {
+    expect(formatNoteSafely(baseNote(), abs)).toBe(formatNote(baseNote(), abs));
+  });
+
+  it('reduces a note that cannot be formatted to one line instead of throwing', () => {
+    const note = baseNote();
+    (note as unknown as { thread: unknown }).thread = [null];
+
+    const text = formatNoteSafely(note, abs);
+
+    expect(text).toBe('#4 [open] (запись повреждена, показать не удалось)');
   });
 });

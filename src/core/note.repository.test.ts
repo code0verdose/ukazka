@@ -96,6 +96,61 @@ describe('note repository', () => {
     expect(warnings.some((w) => w.includes('0004.json'))).toBe(true);
   });
 
+  describe('structural check of a stored note', () => {
+    type Json = Record<string, unknown>;
+    const part = (note: Json, key: string) => note[key] as Json;
+    const first = (note: Json) => (note.thread as Json[])[0] as Json;
+    const damage: Array<[string, (note: Json) => void]> = [
+      ['a null thread item', (n) => (n.thread = [null])],
+      ['a primitive thread item', (n) => (n.thread = ['text'])],
+      ['a message without text', (n) => delete first(n).text],
+      ['an unknown message kind', (n) => (first(n).kind = 'nuke')],
+      ['an unknown message author', (n) => (first(n).author = 'root')],
+      ['files that are not strings', (n) => (first(n).files = [1])],
+      [
+        'an attachment with a foreign file name',
+        (n) => (first(n).attachments = [{ file: '../../etc/passwd', mime: 'image/png', bytes: 1 }]),
+      ],
+      ['a missing anchor.rect', (n) => delete part(n, 'anchor').rect],
+      ['a rect with a string size', (n) => (part(part(n, 'anchor'), 'rect').width = '10')],
+      ['a missing anchor.selector', (n) => delete part(n, 'anchor').selector],
+      ['an anchor.path that is not a list', (n) => (part(n, 'anchor').path = 'main')],
+      ['classes with a non-string', (n) => (part(n, 'anchor').classes = [{}])],
+      ['a source without a line', (n) => (part(n, 'anchor').source = { file: 'a.tsx' })],
+      ['a missing page.path', (n) => delete part(n, 'page').path],
+      ['a viewport with a string width', (n) => (part(n, 'viewport').width = '1440')],
+      ['a missing viewport.dpr', (n) => delete part(n, 'viewport').dpr],
+      ['a non-string createdAt', (n) => (n.createdAt = 5)],
+    ];
+
+    it.each(damage)('skips a note with %s, warns and keeps the others', async (_name, change) => {
+      await add();
+      const second = (await add()) as unknown as Json;
+      change(second);
+      writeFileSync(join(root, '.ukazka', 'notes', '0002.json'), JSON.stringify(second));
+
+      const listed = await open().list();
+
+      expect(listed.map((note) => note.id)).toEqual([1]);
+      expect(warnings.filter((w) => w.includes('0002.json'))).toHaveLength(1);
+    });
+
+    it('accepts a note with every optional field present', async () => {
+      const full = validCreateInput();
+      full.anchor.id = 'hero';
+      full.anchor.role = 'button';
+      full.anchor.label = 'Buy';
+      full.anchor.attrs = { href: '/buy' };
+      full.anchor.sourceNearest = { file: 'a.tsx', line: 1, column: 1, distance: 2 };
+      full.anchor.sourceIndex = 3;
+      full.anchor.components = ['Card'];
+      const note = await open().create((id) => createNote(id, full, { at: AT }));
+
+      expect((await open().list()).map((item) => item.id)).toEqual([note.id]);
+      expect(warnings).toEqual([]);
+    });
+  });
+
   it('does not repeat the same warning on every read', async () => {
     mkdirSync(join(root, '.ukazka', 'notes'), { recursive: true });
     writeFileSync(join(root, '.ukazka', 'notes', '0001.json'), '{ broken');

@@ -154,6 +154,27 @@ describe('runCli', () => {
       expect(err).not.toContain('\u001b');
     });
 
+    it('skips a damaged note with a warning instead of failing the whole list', async () => {
+      await addNote('хорошее');
+      const broken = JSON.parse(readFileSync(join(root, '.ukazka', 'notes', '0001.json'), 'utf8'));
+      writeFileSync(
+        join(root, '.ukazka', 'notes', '0002.json'),
+        JSON.stringify({ ...broken, id: 2, thread: [null] }),
+      );
+      const noRect = { ...broken, id: 3, anchor: { ...broken.anchor, rect: undefined } };
+      writeFileSync(join(root, '.ukazka', 'notes', '0003.json'), JSON.stringify(noRect));
+
+      const text = await run(['list']);
+      const json = await run(['list', '--json']);
+
+      expect(text.code).toBe(0);
+      expect(text.out).toContain('#1 [open]');
+      expect(text.out).not.toContain('#2 [');
+      expect(text.err).toContain('skipping 0002.json');
+      expect(text.err).toContain('skipping 0003.json');
+      expect(JSON.parse(json.out).notes).toHaveLength(1);
+    });
+
     it('says so when there are no notes at all', async () => {
       const { code, out } = await run(['list']);
 
