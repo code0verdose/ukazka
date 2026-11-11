@@ -103,4 +103,98 @@ const COMPOSER_CSS = `
 .cmp-send:disabled { opacity: 0.6; cursor: default; }
 `;
 
-export const NOTES_CSS = `${WINDOW_CSS}${COMPOSER_CSS}`;
+const PIN_CSS = `
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  pointer-events: auto;
+}
+.pin[hidden] { display: none; }
+.pin-face {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  font: 600 11px/1 var(--uk-font);
+  background: var(--uk-accent);
+  color: var(--uk-on-accent);
+  border: 1.5px solid var(--uk-accent);
+  outline: 1px solid rgba(255, 255, 255, 0.6);
+  animation: uk-appear 140ms var(--uk-ease) both;
+}
+.pin[data-status='question'] .pin-face,
+.pin[data-status='review'] .pin-face {
+  background: var(--uk-bg);
+  color: var(--uk-accent);
+}
+.pin-ring {
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--uk-accent);
+  border-right-color: var(--uk-accent-40);
+  animation: uk-spin 900ms linear infinite;
+}
+@keyframes uk-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .pin-ring { animation: none; }
+}
+`;
+
+const THREAD_CSS = `
+.win-status { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; }
+.win-missing { color: var(--uk-text-dim); }
+.st { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.st-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  font-weight: 700;
+  color: var(--uk-accent);
+}
+.st[data-status='done'] .st-icon, .st[data-status='dismissed'] .st-icon { color: var(--uk-text-dim); }
+.st[data-status='open'] .st-icon::before,
+.st[data-status='in_progress'] .st-icon::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--uk-accent);
+}
+.st[data-status='in_progress'] .st-icon::before { background: none; border: 2px solid var(--uk-accent); }
+
+.win-body { min-height: 0; max-height: 280px; overflow: auto; padding: 8px 12px; }
+.thread { display: flex; flex-direction: column; gap: 10px; }
+.msg[data-author='agent'] { padding-left: 8px; border-left: 2px solid var(--uk-accent); }
+.msg-head { display: flex; align-items: baseline; gap: 6px; }
+.msg-head time { margin-left: auto; }
+.msg-text { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg-images { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.msg-images img {
+  display: block;
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid var(--uk-border);
+  border-radius: var(--uk-radius-control);
+}
+.msg-files { margin-top: 6px; }
+.msg-files li { overflow-wrap: anywhere; }
+
+.win-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 12px 12px; }
+.win-actions .cmp { flex: 1; padding: 0; }
+.win-card > .cmp-msg { padding: 0 12px; }
+`;
+
+export const NOTES_CSS = `${WINDOW_CSS}${COMPOSER_CSS}${PIN_CSS}${THREAD_CSS}`;

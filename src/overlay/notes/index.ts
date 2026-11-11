@@ -1,8 +1,11 @@
 import type { OverlayContext } from '../shell/overlay-context.types';
+import { createAnchorIndex } from './anchor-index.service';
 import { setupCommentWindow } from './comment-window.controller';
 import { createNotesStore } from './notes.store';
 import { NOTES_CSS } from './notes.styles';
 import { badgeOf } from './notes-selectors.util';
+import { setupPins } from './pins.controller';
+import { setupThreadWindow } from './thread-window.controller';
 import { createWindowHost } from './window-host.controller';
 
 /** Comment window, pins, conversation window and notes panel. */
@@ -10,8 +13,11 @@ export function setupNotes(ctx: OverlayContext): void {
   ctx.addStyles(NOTES_CSS);
 
   const notes = createNotesStore(ctx.transport);
+  const anchors = createAnchorIndex();
   const host = createWindowHost(ctx);
   const stopComment = setupCommentWindow(ctx, notes, host);
+  const thread = setupThreadWindow(ctx, notes, anchors, host);
+  const stopPins = setupPins(ctx, notes, anchors, thread.open);
 
   const syncBadge = () => {
     const { notes: all, path } = notes.store.get();
@@ -20,10 +26,19 @@ export function setupNotes(ctx: OverlayContext): void {
   };
   const stopBadge = notes.store.subscribe(syncBadge);
 
+  // Leaving the mode takes every window with it.
+  const stopMode = ctx.store.subscribe((state, prev) => {
+    if (state.mode === 'off' && prev.mode !== 'off') host.current()?.close('gone');
+  });
+
   ctx.onDestroy(() => {
+    stopMode();
     stopBadge();
+    stopPins();
+    thread.destroy();
     stopComment();
     host.destroy();
+    anchors.destroy();
     notes.destroy();
   });
 }
