@@ -30,6 +30,9 @@ export interface NoteRepository {
 }
 
 const FILE_PATTERN = /^(\d+)\.json$/;
+/** A file must have been quiet this long before an unchanged signature is believed. */
+const TRUSTED_AFTER_MS = 2000;
+
 /** In-process queue per file: concurrent updates of one note run one after another. */
 const queues = new Map<string, Promise<unknown>>();
 
@@ -60,19 +63,38 @@ export function createNoteRepository(options: NoteRepositoryOptions): NoteReposi
     });
   }
 
-  async function readOne(id: number, name: string): Promise<Note | null> {
+  /**
+   * Result of the last read per file. A file that looks the same (modification time, size,
+   * inode) is not read again by `list`, which the dev server runs every couple of seconds.
+   */
+  const scanned = new Map<number, { signature: string; note: Note | null }>();
+
+  async function readOne(id: number, name: string, useCache = false): Promise<Note | null> {
     const path = storagePath(root, NOTES_DIR, name);
     let text: string;
     let signature: string;
     try {
-      const [content, info] = await Promise.all([readFile(path, 'utf8'), stat(path)]);
-      text = content;
-      signature = `${name}:${info.mtimeMs}:${info.size}`;
+      const info = await stat(path);
+      signature = `${name}:${info.mtimeMs}:${info.size}:${info.ino}`;
+      const cached = scanned.get(id);
+      // A file changed within the clock granularity of the last scan could keep its signature.
+      const settled = Date.now() - info.mtimeMs > TRUSTED_AFTER_MS;
+      if (useCache && settled && cached?.signature === signature) return cached.note;
+      text = await readFile(path, 'utf8');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        scanned.delete(id);
+        return null;
+      }
       throw error;
     }
-    // An empty file is a slot reserved by create(); it is not a problem.
+    const note = parseStored(text, id, name, signature);
+    scanned.set(id, { signature, note });
+    return note;
+  }
+
+  /** An empty file is a slot reserved by create(); a damaged one is reported once. */
+  function parseStored(text: string, id: number, name: string, signature: string): Note | null {
     if (text.length === 0) return null;
     try {
       return parseNote(text, id);
@@ -87,7 +109,9 @@ export function createNoteRepository(options: NoteRepositoryOptions): NoteReposi
 
   async function list(): Promise<Note[]> {
     const found = await names();
-    const notes = await Promise.all(found.map(({ id, name }) => readOne(id, name)));
+    const notes = await Promise.all(found.map(({ id, name }) => readOne(id, name, true)));
+    const present = new Set(found.map(({ id }) => id));
+    for (const id of scanned.keys()) if (!present.has(id)) scanned.delete(id);
     return notes.filter((note): note is Note => note !== null).sort((a, b) => a.id - b.id);
   }
 
