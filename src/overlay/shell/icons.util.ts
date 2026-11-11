@@ -42,6 +42,12 @@ export const TOOL_ICON: Required<IconOptions> = {
   stroke: SIZES.toolIconStroke,
 };
 
+/** The icon of a close button of a panel or a window. */
+export const CLOSE_ICON: Required<IconOptions> = {
+  size: SIZES.closeIcon,
+  stroke: SIZES.inlineIconStroke,
+};
+
 export function createIcon(name: IconName, options: IconOptions = {}): SVGSVGElement {
   const { size, stroke } = { ...INLINE, ...options };
   const svg = document.createElementNS(SVG_NS, 'svg');

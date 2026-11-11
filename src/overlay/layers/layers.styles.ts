@@ -43,6 +43,7 @@ export const LAYERS_CSS = `
   padding: 0 6px 0 16px;
   border-bottom: 1px solid var(--uk-border);
 }
+.lp-close { width: ${SIZES.closePanel}px; height: ${SIZES.closePanel}px; }
 .lp-title { margin: 0; font-size: var(--uk-font-size); font-weight: 600; }
 
 .lp-scroll {
@@ -120,7 +121,7 @@ export const LAYERS_CSS = `
   border-radius: var(--uk-radius-chip);
   color: var(--uk-accent);
   font-size: 12px;
-  line-height: 18px;
+  line-height: 20px;
 }
 .lp-text {
   flex: 1 1 0;

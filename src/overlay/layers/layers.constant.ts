@@ -29,9 +29,9 @@ export const XRAY_MAX_ITEMS = 12000;
 /** Smallest block that gets a label. */
 export const LABEL_MIN_WIDTH = 120;
 export const LABEL_MIN_HEIGHT = 28;
-/** Label metrics: monospace 11px glyph width, label box height and horizontal padding, px. */
-export const LABEL_CHAR_WIDTH = 6.7;
-export const LABEL_HEIGHT = 16;
+/** Label metrics: monospace glyph width at the x-ray font size, label box height and horizontal padding, px. */
+export const LABEL_CHAR_WIDTH = SIZES.xrayCharWidth;
+export const LABEL_HEIGHT = SIZES.xrayLabelHeight;
 export const LABEL_PADDING = 4;
 export const LABEL_FONT_SIZE = SIZES.fontXray;
 /** Fewer characters than this are not worth a label. */

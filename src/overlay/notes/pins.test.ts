@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { frame, setRect } from '../inspect/inspect.test-helpers';
+import { SIZES } from '../shell/metrics.constant';
 import { NOTES_STRINGS } from './notes.strings.constant';
 import {
   addressSettled,
@@ -123,10 +124,14 @@ describe('looks', () => {
 describe('position', () => {
   it('sits on the top right corner of the element and follows it', async () => {
     await start();
-    expect(pin(1)?.style.transform).toBe('translate(187px, 87px)');
+    expect(pin(1)?.style.transform).toBe(
+      `translate(${200 - SIZES.pin / 2}px, ${100 - SIZES.pin / 2}px)`,
+    );
     rect(1, 100, 50);
     await frame();
-    expect(pin(1)?.style.transform).toBe('translate(187px, 37px)');
+    expect(pin(1)?.style.transform).toBe(
+      `translate(${200 - SIZES.pin / 2}px, ${50 - SIZES.pin / 2}px)`,
+    );
   });
 
   it('is not drawn when the element is off screen', async () => {

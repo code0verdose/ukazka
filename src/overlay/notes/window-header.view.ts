@@ -1,5 +1,5 @@
 import { h } from '../shell/dom.util';
-import { createIcon } from '../shell/icons.util';
+import { CLOSE_ICON, createIcon } from '../shell/icons.util';
 import type { AnchorSummary } from './anchor-summary.util';
 import { NOTES_STRINGS } from './notes.strings.constant';
 import { shortenPlace } from './place-shorten.util';
@@ -23,7 +23,7 @@ export function createWindowHeader(options: HeaderOptions): HTMLElement {
   chip.title = summary.place ? `${summary.name} ${summary.place}` : summary.name;
 
   const close = h('button', { class: 'uk-iconbtn win-close', type: 'button' }, [
-    createIcon('close'),
+    createIcon('close', CLOSE_ICON),
   ]);
   close.setAttribute('aria-label', NOTES_STRINGS.close);
   close.addEventListener('click', options.onClose);

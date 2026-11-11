@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SIZES } from '../shell/metrics.constant';
 import { PIN_SIZE, pinPosition, spreadPins } from './pin-layout.util';
 
 const viewport = { width: 1000, height: 800 };
@@ -46,8 +47,8 @@ describe('spreadPins', () => {
     ];
     const result = spreadPins(spots);
     expect(result.get(1)).toEqual({ x: 100, y: 100 });
-    expect(result.get(2)).toEqual({ x: 64, y: 102 });
-    expect(result.get(3)).toEqual({ x: 40, y: 100 });
+    expect(result.get(2)).toEqual({ x: 104 - 2 * SIZES.pinStep, y: 102 });
+    expect(result.get(3)).toEqual({ x: 100 - 3 * SIZES.pinStep, y: 100 });
   });
 
   it('stops at the screen edge instead of leaving the screen', () => {

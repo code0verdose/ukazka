@@ -40,7 +40,12 @@ const WINDOW_CSS = `
 .win-chip { min-width: 0; flex: 0 1 auto; overflow: hidden; }
 .win-chip-name { flex: none; color: var(--uk-accent); }
 .win-chip-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.win-close { margin-left: auto; flex: none; width: 32px; height: 32px; }
+.win-close {
+  margin-left: auto;
+  flex: none;
+  width: ${SIZES.closeWindow}px;
+  height: ${SIZES.closeWindow}px;
+}
 `;
 
 const COMPOSER_CSS = `
@@ -255,7 +260,7 @@ const PANEL_CSS = `
 }
 .np-title { margin: 0; font: 600 var(--uk-font-size)/1.45 var(--uk-font); }
 .np-offline { color: #ffb86b; font-size: var(--uk-font-small); }
-.np-close { margin-left: auto; }
+.np-close { margin-left: auto; width: ${SIZES.closePanel}px; height: ${SIZES.closePanel}px; }
 
 .np-tabs { flex: none; display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--uk-border); }
 .np-tab {

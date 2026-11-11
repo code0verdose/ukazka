@@ -1,6 +1,6 @@
 import type { Note } from '../../shared';
 import { h } from '../shell/dom.util';
-import { createIcon, TOOL_ICON } from '../shell/icons.util';
+import { CLOSE_ICON, createIcon } from '../shell/icons.util';
 import type { OverlayContext } from '../shell/overlay-context.types';
 import type { AnchorIndex } from './anchor-index.service';
 import { createKeyedList } from './keyed-list.util';
@@ -32,7 +32,7 @@ export function mountNotesPanel(
     NOTES_STRINGS.offline,
   ]);
   const close = h('button', { class: 'uk-iconbtn np-close', type: 'button' }, [
-    createIcon('close', TOOL_ICON),
+    createIcon('close', CLOSE_ICON),
   ]);
   close.setAttribute('aria-label', NOTES_STRINGS.panelClose);
   close.addEventListener('click', () => ctx.store.set({ panel: 'none' }));
