@@ -1,11 +1,17 @@
+import { SIZES } from '../shell/metrics.constant';
+
 /** Height of one row of the layer tree, px. */
-export const ROW_HEIGHT = 24;
-export const PANEL_WIDTH = 300;
+export const ROW_HEIGHT = SIZES.layerRowHeight;
+export const PANEL_WIDTH = SIZES.layersPanelWidth;
+/** Horizontal padding of a row, px; the nesting guides are measured from it. */
+export const ROW_PADDING_X = SIZES.layerRowPaddingX;
+/** Distance from the start of a level to the center of its twisty, px. */
+export const TWISTY_CENTER = 6;
 /** Rows rendered above and below the visible window, so a fast scroll does not show blanks. */
 export const OVERSCAN_ROWS = 8;
 /** Indentation of one nesting level in the tree, px. */
-export const INDENT = 12;
-/** Levels past this share one indentation, so deep trees stay readable in 300px. */
+export const INDENT = SIZES.layerIndent;
+/** Levels past this share one indentation, so deep trees stay readable in the panel. */
 export const MAX_INDENT_LEVELS = 14;
 /** Characters of a leaf's text shown in its row. */
 export const TEXT_PREVIEW_LENGTH = 48;
@@ -23,11 +29,11 @@ export const XRAY_MAX_ITEMS = 12000;
 /** Smallest block that gets a label. */
 export const LABEL_MIN_WIDTH = 120;
 export const LABEL_MIN_HEIGHT = 28;
-/** Label metrics: monospace 10px glyph width, label box height and horizontal padding, px. */
-export const LABEL_CHAR_WIDTH = 6.1;
-export const LABEL_HEIGHT = 14;
+/** Label metrics: monospace 11px glyph width, label box height and horizontal padding, px. */
+export const LABEL_CHAR_WIDTH = 6.7;
+export const LABEL_HEIGHT = 16;
 export const LABEL_PADDING = 4;
-export const LABEL_FONT_SIZE = 10;
+export const LABEL_FONT_SIZE = SIZES.fontXray;
 /** Fewer characters than this are not worth a label. */
 export const LABEL_MIN_CHARS = 3;
 

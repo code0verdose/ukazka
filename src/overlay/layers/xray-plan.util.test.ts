@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LABEL_HEIGHT } from './layers.constant';
 import type { XrayBoxCommand, XrayLabelCommand, XrayPlanItem } from './xray.types';
 import { planXray } from './xray-plan.util';
 
@@ -120,7 +121,7 @@ describe('labels', () => {
 
   it('puts the label in the top-left corner of the block', () => {
     const [label] = labels([item({ x: 40, y: 60, width: 300, height: 100, label: 'div.card' })]);
-    expect(label).toMatchObject({ x: 41, y: 61, height: 14 });
+    expect(label).toMatchObject({ x: 41, y: 61, height: LABEL_HEIGHT });
   });
 
   it('does not overlap labels; the outer block wins', () => {

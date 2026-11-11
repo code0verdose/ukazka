@@ -1,7 +1,13 @@
 import { h } from '../shell/dom.util';
 import type { RowContent } from './layer-row.util';
 import type { TreeRow } from './layer-tree.service';
-import { INDENT, MAX_INDENT_LEVELS, ROW_HEIGHT } from './layers.constant';
+import {
+  INDENT,
+  MAX_INDENT_LEVELS,
+  ROW_HEIGHT,
+  ROW_PADDING_X,
+  TWISTY_CENTER,
+} from './layers.constant';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -24,8 +30,8 @@ export interface RowView {
 function chevron(): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('width', '12');
-  svg.setAttribute('height', '12');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
   svg.setAttribute('stroke-width', '1.5');
@@ -67,7 +73,7 @@ export function createRowView(): RowView {
     guides.replaceChildren(
       ...Array.from({ length: next }, (_, i) => {
         const guide = h('i');
-        guide.style.left = `${8 + i * INDENT + 6}px`;
+        guide.style.left = `${ROW_PADDING_X + i * INDENT + TWISTY_CENTER}px`;
         return guide;
       }),
     );

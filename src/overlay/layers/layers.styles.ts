@@ -1,4 +1,5 @@
-import { INDENT, PANEL_SLIDE_MS, PANEL_WIDTH, ROW_HEIGHT } from './layers.constant';
+import { SIZES } from '../shell/metrics.constant';
+import { INDENT, PANEL_SLIDE_MS, PANEL_WIDTH, ROW_HEIGHT, ROW_PADDING_X } from './layers.constant';
 
 export const LAYERS_CSS = `
 .xray {
@@ -38,11 +39,11 @@ export const LAYERS_CSS = `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 40px;
-  padding: 0 6px 0 12px;
+  height: ${SIZES.panelHeadHeight}px;
+  padding: 0 6px 0 16px;
   border-bottom: 1px solid var(--uk-border);
 }
-.lp-title { margin: 0; font-size: 13px; font-weight: 600; }
+.lp-title { margin: 0; font-size: var(--uk-font-size); font-weight: 600; }
 
 .lp-scroll {
   flex: 1;
@@ -65,7 +66,9 @@ export const LAYERS_CSS = `
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 8px 0 calc(8px + var(--lp-level, 0) * ${INDENT}px);
+  padding: 0 ${ROW_PADDING_X}px 0 calc(${ROW_PADDING_X}px + var(--lp-level, 0) * ${INDENT}px);
+  font-size: var(--uk-font-small);
+  transition: background-color 120ms var(--uk-ease);
   white-space: nowrap;
   overflow: hidden;
   cursor: default;
@@ -107,17 +110,17 @@ export const LAYERS_CSS = `
 .lp-row[data-parent] .lp-twisty { cursor: pointer; }
 .lp-row[data-parent] .lp-twisty:hover { color: var(--uk-text); }
 
-.lp-tag, .lp-name, .lp-text { font-family: var(--uk-mono); }
+.lp-tag, .lp-name, .lp-text { font-family: var(--uk-mono); font-size: var(--uk-mono-size); }
 .lp-tag { flex: none; }
 .lp-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--uk-text-dim); }
 .lp-comp {
   flex: none;
-  padding: 0 5px;
+  padding: 0 6px;
   border: 1px solid var(--uk-border);
   border-radius: var(--uk-radius-chip);
   color: var(--uk-accent);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 18px;
 }
 .lp-text {
   flex: 1 1 0;
@@ -127,5 +130,11 @@ export const LAYERS_CSS = `
   color: var(--uk-text-dim);
 }
 
-.lp-empty { margin: 0; padding: 16px 12px; color: var(--uk-text-dim); }
+.lp-empty {
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  font-size: var(--uk-font-small);
+  color: var(--uk-text-dim);
+}
 `;

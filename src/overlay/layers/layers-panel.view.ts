@@ -1,5 +1,5 @@
 import { h } from '../shell/dom.util';
-import { createIcon } from '../shell/icons.util';
+import { createIcon, TOOL_ICON } from '../shell/icons.util';
 import type { RowContent } from './layer-row.util';
 import { createRowView, type RowView } from './layer-row.view';
 import type { TreeRow } from './layer-tree.service';
@@ -47,7 +47,7 @@ export function createPanelView(layer: HTMLElement): PanelView {
     type: 'button',
     'aria-label': LAYERS_STRINGS.close,
   });
-  closeButton.append(createIcon('close'));
+  closeButton.append(createIcon('close', TOOL_ICON));
   const head = h('header', { class: 'lp-head' }, [title, closeButton]);
   const tree = h('div', {
     class: 'lp-tree',

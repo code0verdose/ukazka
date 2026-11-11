@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOverlayContext } from '../shell/overlay-context.service';
+import { PANEL_WIDTH, ROW_HEIGHT } from './layers.constant';
 import { createLayersPanelController } from './layers-panel.controller';
 
 const byId = (id: string) => document.getElementById(id) as HTMLElement;
@@ -90,9 +91,9 @@ describe('closed', () => {
 describe('opening', () => {
   beforeEach(openPanel);
 
-  it('slides in, reserves 300px on the left and shows the tree', () => {
+  it('slides in, reserves the panel width on the left and shows the tree', () => {
     expect(panel().hasAttribute('data-open')).toBe(true);
-    expect(bundle.ctx.host.style.getPropertyValue('--uk-inset-left')).toBe('300px');
+    expect(bundle.ctx.host.style.getPropertyValue('--uk-inset-left')).toBe(`${PANEL_WIDTH}px`);
     expect(root().querySelector('[role="tree"]')).not.toBeNull();
     expect(labels()).toEqual(['html', 'body', '#a', '#b', '#list']);
   });
@@ -167,7 +168,9 @@ describe('lazy rows and the render window', () => {
     await settle();
     expect(rows().length).toBeLessThan(50);
     expect(rows().length).toBeGreaterThan(5);
-    expect((root().querySelector('.lp-tree') as HTMLElement).style.height).toBe(`${1005 * 24}px`);
+    expect((root().querySelector('.lp-tree') as HTMLElement).style.height).toBe(
+      `${1005 * ROW_HEIGHT}px`,
+    );
   });
 
   it('shows other rows after scrolling', async () => {
@@ -176,11 +179,11 @@ describe('lazy rows and the render window', () => {
     await openPanel();
     pointer(rowFor('list').querySelector('.lp-twisty') as HTMLElement, 'click');
     await settle();
-    scroller().scrollTop = 600 * 24;
+    scroller().scrollTop = 600 * ROW_HEIGHT;
     scroller().dispatchEvent(new Event('scroll'));
     await settle();
     const indexes = rows().map((row) => row.style.transform);
-    expect(indexes).toContain(`translateY(${600 * 24}px)`);
+    expect(indexes).toContain(`translateY(${600 * ROW_HEIGHT}px)`);
     expect(indexes).not.toContain('translateY(0px)');
     expect(rows().length).toBeLessThan(50);
   });
@@ -281,7 +284,7 @@ describe('from the page to the tree', () => {
     expect(scrollTo.mock.calls[0]?.[0]).toMatchObject({ behavior: 'smooth' });
     const [options] = scrollTo.mock.calls[0] as [{ top: number }];
     const { top } = options;
-    expect(top).toBeGreaterThan(200 * 24);
+    expect(top).toBeGreaterThan(200 * ROW_HEIGHT);
     expect(rowFor('i250')).toBeDefined();
   });
 
@@ -398,14 +401,14 @@ describe('DOM changes', () => {
     pointer(rowFor('a').querySelector('.lp-twisty') as HTMLElement, 'click');
     pointer(rowFor('list').querySelector('.lp-twisty') as HTMLElement, 'click');
     await settle();
-    scroller().scrollTop = 48 * 24;
+    scroller().scrollTop = 48 * ROW_HEIGHT;
     scroller().dispatchEvent(new Event('scroll'));
     await settle();
     for (let i = 0; i < 3; i++) byId('a').append(document.createElement('u'));
     notify[0]?.([{ target: byId('a') }]);
     await settle(300);
     // Three rows appeared above the old position; the scroll moved with them.
-    expect(scroller().scrollTop).toBe(48 * 24 + 3 * 24);
+    expect(scroller().scrollTop).toBe(48 * ROW_HEIGHT + 3 * ROW_HEIGHT);
   });
 
   it('are ignored when they come from the overlay itself', async () => {
