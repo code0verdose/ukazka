@@ -1,5 +1,9 @@
 import type { Note, NoteEvent, NoteStatus } from '../../shared';
+import { setupInspect } from '../inspect';
+import { attachKeyboard } from '../shell/keyboard.controller';
+import { createOverlayContext } from '../shell/overlay-context.service';
 import type { NotesTransport } from '../transport';
+import { setupNotes } from './index';
 
 export function makeNote(
   id: number,
@@ -73,4 +77,28 @@ export function fakeTransport(initial: Note[] = [], attachments = true): FakeTra
   return fake;
 }
 
-export const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+/** Lets promises and the file reader of the test DOM finish. */
+export const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 15));
+
+/** The overlay with the inspector and the notes module, wired the way `boot` wires them. */
+export function mountNotes(transport: NotesTransport = fakeTransport()) {
+  const bundle = createOverlayContext({ transport });
+  attachKeyboard(bundle);
+  setupInspect(bundle.ctx);
+  setupNotes(bundle.ctx);
+  bundle.ctx.store.set({ mode: 'inspect' });
+  return bundle;
+}
+
+export function press(code: string, target: EventTarget = window, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', {
+    code,
+    key: code === 'Escape' ? 'Escape' : code,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    ...init,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
