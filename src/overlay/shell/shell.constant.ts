@@ -1,3 +1,4 @@
+import { HOST_TAG } from '../../shared';
 import type { LayerName } from './overlay-context.types';
 
 /** Bottom to top. */
@@ -29,3 +30,21 @@ export const SNAP_DURATION = 140;
 
 /** Marks that an overlay is already running on this window. */
 export const BOOT_FLAG = Symbol.for('ukazka.overlay.booted');
+
+/** Tags that are never worth pointing at: page plumbing and the overlay's own host. */
+export const SERVICE_TAGS: ReadonlySet<string> = new Set([
+  'script',
+  'style',
+  'link',
+  'meta',
+  'head',
+  'title',
+  'base',
+  'noscript',
+  'template',
+  'source',
+  'track',
+  'param',
+  'area',
+  HOST_TAG,
+]);

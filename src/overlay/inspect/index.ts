@@ -1,6 +1,6 @@
+import { createFrameLoop } from '../shell/frame-loop.service';
 import type { OverlayContext } from '../shell/overlay-context.types';
 import { mountBreadcrumbs } from './breadcrumbs.view';
-import { createFrameLoop } from './frame-loop.service';
 import { createHighlightView } from './highlight.view';
 import { createInspectController } from './inspect.controller';
 import { INSPECT_STRINGS } from './inspect.strings.constant';

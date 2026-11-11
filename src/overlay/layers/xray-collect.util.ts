@@ -1,5 +1,5 @@
 import { elementLabel } from '../anchor';
-import { isSelectable } from '../inspect/target.util';
+import { SERVICE_TAGS } from '../shell/shell.constant';
 import { componentLabel } from './component-label.util';
 import { LABEL_MIN_HEIGHT, LABEL_MIN_WIDTH, XRAY_MAX_ITEMS } from './layers.constant';
 import type { ScrollMode, XrayItem, XrayScene } from './xray.types';
@@ -48,7 +48,7 @@ export function collectXrayScene(
   while (stack.length > 0 && items.length < limit) {
     const frame = stack.pop() as Frame;
     const { element } = frame;
-    if (!isSelectable(element) || isOverlayNode(element)) continue;
+    if (SERVICE_TAGS.has(element.localName) || isOverlayNode(element)) continue;
     const style = getComputedStyle(element);
     if (style.display === 'none' || style.opacity === '0') continue;
 

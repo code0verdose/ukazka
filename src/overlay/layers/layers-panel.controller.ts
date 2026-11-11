@@ -1,6 +1,6 @@
-import { createFrameLoop } from '../inspect/frame-loop.service';
-import { isSelectable } from '../inspect/target.util';
+import { createFrameLoop } from '../shell/frame-loop.service';
 import type { OverlayContext } from '../shell/overlay-context.types';
+import { SERVICE_TAGS } from '../shell/shell.constant';
 import { treeKeyAction } from './layer-keys.util';
 import { describeRow, type RowContent } from './layer-row.util';
 import { createLayerTree, type TreeRow } from './layer-tree.service';
@@ -34,7 +34,7 @@ export function createLayersPanelController(ctx: OverlayContext): LayersPanelCon
   const view = createPanelView(ctx.layers.panels);
   const tree = createLayerTree({
     root: document.documentElement,
-    accept: (element) => isSelectable(element) && !ctx.isOverlayNode(element),
+    accept: (element) => !SERVICE_TAGS.has(element.localName) && !ctx.isOverlayNode(element),
   });
   const { scroller } = view;
   let isOpen = false;

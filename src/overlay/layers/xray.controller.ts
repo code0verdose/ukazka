@@ -1,4 +1,4 @@
-import { createFrameLoop } from '../inspect/frame-loop.service';
+import { createFrameLoop } from '../shell/frame-loop.service';
 import type { OverlayContext } from '../shell/overlay-context.types';
 import { viewportSize } from '../shell/styles.util';
 import { XRAY_REFRESH_MS } from './layers.constant';

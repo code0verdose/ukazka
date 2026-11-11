@@ -1,5 +1,5 @@
-import { createFrameLoop } from '../inspect/frame-loop.service';
 import { h } from '../shell/dom.util';
+import { createFrameLoop } from '../shell/frame-loop.service';
 import type { Box, OverlayContext, Side, Size } from '../shell/overlay-context.types';
 
 export type CloseReason =

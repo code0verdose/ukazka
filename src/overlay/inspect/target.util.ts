@@ -1,27 +1,9 @@
-import { HOST_TAG } from '../../shared';
+import { SERVICE_TAGS } from '../shell/shell.constant';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/** Tags that are never worth pointing at. */
-const SKIPPED_TAGS: ReadonlySet<string> = new Set([
-  'script',
-  'style',
-  'link',
-  'meta',
-  'head',
-  'title',
-  'base',
-  'noscript',
-  'template',
-  'source',
-  'track',
-  'param',
-  'area',
-  HOST_TAG,
-]);
-
 export function isSelectable(element: Element): boolean {
-  return !SKIPPED_TAGS.has(element.localName);
+  return !SERVICE_TAGS.has(element.localName);
 }
 
 export type TargetResult =
