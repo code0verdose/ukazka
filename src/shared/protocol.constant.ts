@@ -29,6 +29,20 @@ export const LIMITS = {
   anchorTextChars: 160,
 } as const;
 
+/** Bounds that keep one misbehaving page or process from exhausting the dev server. */
+export const SERVER_LIMITS = {
+  /** Open event streams (`/api/events`); further ones get 503. */
+  eventStreams: 32,
+  /** Request bodies being read and handled at the same time; further requests wait. */
+  concurrentBodies: 4,
+  /** Requests that may wait for a body place; beyond that they get 503. */
+  bodyQueue: 32,
+  /** Time a client gets to deliver a request body. */
+  bodyReadMs: 10_000,
+  /** Notes in the storage; creating more is refused. */
+  notes: 5000,
+} as const;
+
 /** Statuses shown as pins on the page. */
 export const ACTIVE_STATUSES: readonly NoteStatus[] = ['open', 'in_progress', 'question', 'review'];
 

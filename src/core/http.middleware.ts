@@ -7,6 +7,7 @@ import {
   createNote,
   LIMITS,
   type NoteEvent,
+  SERVER_LIMITS,
   UkazkaError,
   VERSION,
 } from '../shared';
@@ -20,6 +21,7 @@ import {
   MAX_BODY_BYTES,
   normalizeOrigin,
   parseJson,
+  RequestLimitError,
   readBody,
   sendError,
   sendJson,
@@ -67,6 +69,9 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
   const events = createNoteEventsService({ root, onWarning: warn });
   const streams = new Set<ServerResponse>();
   let closed = false;
+  let openStreams = 0;
+  let activeBodies = 0;
+  const waiting: Array<() => void> = [];
   const allowedOrigins = new Set(
     (options.allowedOrigins ?? []).flatMap((value) => {
       const origin = normalizeOrigin(value);
@@ -83,6 +88,29 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
     return normalized === own || allowedOrigins.has(normalized);
   }
 
+  /**
+   * At most SERVER_LIMITS.concurrentBodies requests with a body are in progress at once; the next
+   * ones wait their turn (a burst of notes still goes through) and, when even the queue is full,
+   * get 503. A place passes straight to the next waiter, so the count never dips in between.
+   */
+  async function withBodySlot(req: IncomingMessage, task: () => Promise<void>): Promise<void> {
+    if (activeBodies >= SERVER_LIMITS.concurrentBodies) {
+      if (waiting.length >= SERVER_LIMITS.bodyQueue) {
+        throw new RequestLimitError(503, 'internal', 'Too many requests in progress; try again');
+      }
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    } else {
+      activeBodies += 1;
+    }
+    try {
+      if (!req.destroyed) await task();
+    } finally {
+      const next = waiting.shift();
+      if (next) next();
+      else activeBodies -= 1;
+    }
+  }
+
   async function readJsonBody(req: IncomingMessage): Promise<{ raw: Buffer; value: unknown }> {
     const raw = await readBody(req, MAX_BODY_BYTES);
     return { raw, value: parseJson(raw) };
@@ -96,7 +124,11 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
     }
   }
 
-  async function createNoteRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  function createNoteRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    return withBodySlot(req, () => createNoteBody(req, res));
+  }
+
+  async function createNoteBody(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const { raw, value } = await readJsonBody(req);
     const input = parseCreateNoteInput(value);
     assertJsonSize(raw, input.attachments);
@@ -114,7 +146,11 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
     sendJson(res, 201, { note });
   }
 
-  async function actionRoute(req: IncomingMessage, res: ServerResponse, id: number): Promise<void> {
+  function actionRoute(req: IncomingMessage, res: ServerResponse, id: number): Promise<void> {
+    return withBodySlot(req, () => actionBody(req, res, id));
+  }
+
+  async function actionBody(req: IncomingMessage, res: ServerResponse, id: number): Promise<void> {
     const { raw, value } = await readJsonBody(req);
     const action = parseUserAction(value);
     const uploads = 'attachments' in action ? action.attachments : undefined;
@@ -180,8 +216,14 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
     let unsubscribe: (() => void) | null = null;
     let heartbeat: NodeJS.Timeout | null = null;
     let released = false;
+    if (openStreams >= SERVER_LIMITS.eventStreams) {
+      throw new RequestLimitError(503, 'internal', 'Too many open event streams');
+    }
+    openStreams += 1;
     const release = () => {
+      if (released) return;
       released = true;
+      openStreams -= 1;
       if (heartbeat) clearInterval(heartbeat);
       unsubscribe?.();
       streams.delete(res);
@@ -273,9 +315,15 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
         res.end();
         return;
       }
-      dispatch(req, res).catch((error: unknown) =>
-        sendError(res, error, (e) => warn(describeFailure(e))),
-      );
+      dispatch(req, res).catch((error: unknown) => {
+        // A client that went away mid-request has nobody to answer and nothing worth a warning.
+        const gone =
+          res.destroyed ||
+          req.socket?.destroyed === true ||
+          (error as NodeJS.ErrnoException | undefined)?.code === 'ECONNRESET';
+        if (gone && !(error instanceof UkazkaError)) return;
+        sendError(res, error, (e) => warn(describeFailure(e)));
+      });
     },
     async close() {
       closed = true;

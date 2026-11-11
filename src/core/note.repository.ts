@@ -1,5 +1,5 @@
 import { mkdir, open, readdir, readFile, stat, unlink } from 'node:fs/promises';
-import { NOTES_DIR, type Note, NoteNotFoundError, UkazkaError } from '../shared';
+import { NOTES_DIR, type Note, NoteNotFoundError, SERVER_LIMITS, UkazkaError } from '../shared';
 import { writeFileAtomic } from './atomic-write.util';
 import { type FileLockOptions, withFileLock } from './note-lock.util';
 import { assertNoteShape } from './note-shape.util';
@@ -11,6 +11,8 @@ export interface NoteRepositoryOptions {
   onWarning?: (message: string) => void;
   /** Cross-process lock tuning; the defaults suit production, tests shorten them. */
   lock?: FileLockOptions;
+  /** Most notes the storage may hold; creating more fails. Default SERVER_LIMITS.notes. */
+  maxNotes?: number;
 }
 
 export interface NoteRepository {
@@ -99,6 +101,13 @@ export function createNoteRepository(options: NoteRepositoryOptions): NoteReposi
     await ensureStorage(root);
     await mkdir(dir, { recursive: true });
     const existing = await names();
+    const maxNotes = options.maxNotes ?? SERVER_LIMITS.notes;
+    if (existing.length >= maxNotes) {
+      throw new UkazkaError(
+        'too_large',
+        `The storage already holds ${maxNotes} notes, which is the limit; remove old files from .ukazka/notes first`,
+      );
+    }
     let id = existing.reduce((max, item) => Math.max(max, item.id), 0) + 1;
     for (;;) {
       try {

@@ -5,6 +5,7 @@ import {
   LIMITS,
   LOCAL_HOSTNAME_PATTERN,
   NoteValidationError,
+  SERVER_LIMITS,
   UkazkaError,
 } from '../shared';
 
@@ -17,6 +18,16 @@ export const STATUS_BY_CODE: Readonly<Record<ApiErrorCode, number>> = {
   unsupported_media: 415,
   internal: 500,
 };
+
+/** A refusal with its own HTTP status, for limits that have no code of their own in the API. */
+export class RequestLimitError extends UkazkaError {
+  readonly status: number;
+
+  constructor(status: number, code: ApiErrorCode, message: string) {
+    super(code, message);
+    this.status = status;
+  }
+}
 
 /** Largest body worth reading: the json limit plus every attachment as base64. */
 export const MAX_BODY_BYTES =
@@ -87,14 +98,29 @@ export function sendError(
     res.end();
     return;
   }
+  const status = error instanceof RequestLimitError ? error.status : STATUS_BY_CODE[code];
   // After refusing a body we did not read, the connection cannot be reused.
-  if (code === 'too_large') res.setHeader('Connection', 'close');
-  sendJson(res, STATUS_BY_CODE[code], body);
+  if (code === 'too_large' || status === 408 || status === 503)
+    res.setHeader('Connection', 'close');
+  sendJson(res, status, body);
 }
 
-/** Reads the request body, refusing anything larger than `maxBytes`. */
-export function readBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
+/**
+ * Reads the request body, refusing anything larger than `maxBytes` and anything that takes
+ * longer than `timeoutMs` in total (a slow trickle does not extend it).
+ */
+export function readBody(
+  req: IncomingMessage,
+  maxBytes: number,
+  timeoutMs: number = SERVER_LIMITS.bodyReadMs,
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      cleanup();
+      req.pause();
+      reject(new RequestLimitError(408, 'bad_request', 'The request body took too long to arrive'));
+    }, timeoutMs);
+    timer.unref();
     const declared = Number(req.headers['content-length']);
     if (Number.isFinite(declared) && declared > maxBytes) {
       reject(new UkazkaError('too_large', 'Request body is too large'));
@@ -121,6 +147,7 @@ export function readBody(req: IncomingMessage, maxBytes: number): Promise<Buffer
       reject(error);
     };
     function cleanup() {
+      clearTimeout(timer);
       req.off('data', onData);
       req.off('end', onEnd);
       req.off('error', onError);

@@ -5,11 +5,14 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyAction, LIMITS, type Note } from '../shared';
+import { applyAction, LIMITS, type Note, SERVER_LIMITS } from '../shared';
 import type { UkazkaHandler, UkazkaHandlerOptions } from './handler.types';
 import { createUkazkaHandler } from './http.middleware';
 import { createNoteRepository } from './note.repository';
 import { imageBytes, upload, validCreateInput } from './note-input.fixture';
+
+/** The real timer, kept for waits that must not be affected by fake timers. */
+const realSetTimeout = globalThis.setTimeout;
 
 interface Reply {
   status: number;
@@ -534,6 +537,76 @@ describe('ukazka http handler', () => {
     );
   });
 
+  describe('body slots', () => {
+    /** Starts a POST that announces a body and then stalls, holding a body slot. */
+    function stall() {
+      const req = request({
+        host: '127.0.0.1',
+        port,
+        path: '/__ukazka/api/notes',
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-length': '1000' },
+      });
+      req.on('error', () => undefined);
+      req.write('{"text":');
+      return req;
+    }
+
+    it('lets a fifth body wait for a place instead of refusing it', async () => {
+      const stalled = Array.from({ length: SERVER_LIMITS.concurrentBodies }, stall);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+
+      let answered = false;
+      const waiting = post('/__ukazka/api/notes', validCreateInput()).then((reply) => {
+        answered = true;
+        return reply;
+      });
+      const read = await call('/__ukazka/api/notes');
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(read.status).toBe(200);
+      expect(answered).toBe(false);
+
+      stalled[0]?.destroy();
+      expect((await waiting).status).toBe(201);
+      for (const req of stalled) req.destroy();
+    });
+
+    it('answers 503 once the places and the waiting line are both full', async () => {
+      const stalled = Array.from({ length: SERVER_LIMITS.concurrentBodies }, stall);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const line = Array.from({ length: SERVER_LIMITS.bodyQueue }, () =>
+        post('/__ukazka/api/notes', validCreateInput()),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      const refused = await post('/__ukazka/api/notes', validCreateInput());
+
+      expect(refused.status).toBe(503);
+      expect(refused.json().error.code).toBe('internal');
+      for (const req of stalled) req.destroy();
+      const answered = await Promise.all(line);
+      expect(answered.map((reply) => reply.status)).toEqual(line.map(() => 201));
+      expect((await post('/__ukazka/api/notes', validCreateInput())).status).toBe(201);
+    });
+
+    it('answers 408 when the body does not arrive in time', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const req = stall();
+      const reply = new Promise<number>((resolve) => {
+        req.on('response', (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+      });
+      await new Promise((resolve) => realSetTimeout(resolve, 150));
+      await vi.advanceTimersByTimeAsync(SERVER_LIMITS.bodyReadMs + 100);
+      vi.useRealTimers();
+
+      expect(await reply).toBe(408);
+      req.destroy();
+    });
+  });
+
   describe('unexpected errors', () => {
     it('answers a generic 500 and writes the stack to the warning output', async () => {
       const written: string[] = [];
@@ -676,6 +749,26 @@ describe('ukazka http handler', () => {
       await handler.close();
 
       await ended;
+    });
+
+    it('answers 503 beyond 32 open streams and serves again once one closes', async () => {
+      const open: Array<Awaited<ReturnType<typeof openStream>>> = [];
+      for (let i = 0; i < SERVER_LIMITS.eventStreams; i += 1) open.push(await openStream());
+      expect(open.every((stream) => stream.res.statusCode === 200)).toBe(true);
+
+      const extra = await openStream();
+      expect(extra.res.statusCode).toBe(503);
+      expect((await call('/__ukazka/api/health')).status).toBe(200);
+
+      open[0]?.res.destroy();
+      const start = Date.now();
+      let again = await openStream();
+      while (again.res.statusCode !== 200 && Date.now() - start < 3000) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        again = await openStream();
+      }
+      expect(again.res.statusCode).toBe(200);
+      for (const stream of [...open, again]) stream.res.destroy();
     });
 
     it('leaves nothing behind when the client goes away while the service is starting', async () => {

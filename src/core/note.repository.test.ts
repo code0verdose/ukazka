@@ -151,6 +151,48 @@ describe('note repository', () => {
     });
   });
 
+  describe('note limit', () => {
+    it('refuses to create a note beyond the limit, with a clear error, and stores nothing', async () => {
+      const repo = createNoteRepository({ root, onWarning: () => undefined, maxNotes: 3 });
+      for (let i = 0; i < 3; i += 1) await add(repo);
+
+      const error = await add(repo).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({ code: 'too_large' });
+      expect((error as Error).message).toMatch(/3 notes/);
+      expect(readdirSync(join(root, '.ukazka', 'notes'))).toHaveLength(3);
+    });
+
+    it('counts damaged files too, since they occupy the storage', async () => {
+      const repo = createNoteRepository({ root, onWarning: () => undefined, maxNotes: 2 });
+      await add(repo);
+      writeFileSync(join(root, '.ukazka', 'notes', '0005.json'), '{ broken');
+
+      await expect(add(repo)).rejects.toMatchObject({ code: 'too_large' });
+    });
+
+    it('still lets existing notes be updated at the limit', async () => {
+      const repo = createNoteRepository({ root, onWarning: () => undefined, maxNotes: 1 });
+      const note = await add(repo);
+
+      const updated = await repo.update(note.id, (n) =>
+        applyAction(n, { type: 'start' }, { at: AT, agent: 'claude' }),
+      );
+
+      expect(updated.status).toBe('in_progress');
+    });
+
+    it('defaults to 5000 notes', async () => {
+      const dir = join(root, '.ukazka', 'notes');
+      mkdirSync(dir, { recursive: true });
+      for (let id = 1; id <= 5000; id += 1) {
+        writeFileSync(join(dir, `${String(id).padStart(4, '0')}.json`), '');
+      }
+
+      await expect(add()).rejects.toMatchObject({ code: 'too_large' });
+    });
+  });
+
   it('does not repeat the same warning on every read', async () => {
     mkdirSync(join(root, '.ukazka', 'notes'), { recursive: true });
     writeFileSync(join(root, '.ukazka', 'notes', '0001.json'), '{ broken');
