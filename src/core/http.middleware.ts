@@ -18,6 +18,7 @@ import type { UkazkaHandler, UkazkaHandlerOptions } from './handler.types';
 import {
   isLocalHostHeader,
   isLocalOrigin,
+  isLoopbackAddress,
   MAX_BODY_BYTES,
   parseJson,
   readBody,
@@ -191,6 +192,10 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
   }
 
   async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    // The connection must come from this machine; the Host header says nothing about that.
+    if (!isLoopbackAddress(req.socket?.remoteAddress)) {
+      throw new UkazkaError('forbidden', 'Only requests from this machine are accepted');
+    }
     if (!isLocalHostHeader(req.headers.host)) {
       throw new UkazkaError('forbidden', 'Host is not allowed');
     }

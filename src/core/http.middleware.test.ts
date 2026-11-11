@@ -379,6 +379,48 @@ describe('ukazka http handler', () => {
     });
   });
 
+  describe('remote address', () => {
+    /** Runs the handler on a fake connection that comes from `remoteAddress`. */
+    function callFrom(remoteAddress: string | undefined, host = 'localhost:5173') {
+      return new Promise<{ status: number; body: string }>((resolve) => {
+        const headers: Record<string, string> = {};
+        const res = {
+          statusCode: 200,
+          headersSent: false,
+          setHeader: (name: string, value: string) => {
+            headers[name.toLowerCase()] = String(value);
+          },
+          end: (body?: string) => resolve({ status: res.statusCode, body: body ?? '' }),
+        };
+        const req = {
+          url: '/__ukazka/api/notes',
+          method: 'GET',
+          headers: { host },
+          socket: { remoteAddress },
+        };
+        handler.handle(req as unknown as IncomingMessage, res as never);
+      });
+    }
+
+    it.each(['192.168.1.20', '10.0.0.5', '::ffff:192.168.1.20', 'fe80::1', undefined])(
+      'refuses a connection from %s with 403 whatever the Host says',
+      async (address) => {
+        const reply = await callFrom(address, 'localhost:5173');
+
+        expect(reply.status).toBe(403);
+        expect(JSON.parse(reply.body).error.code).toBe('forbidden');
+        expect(await repo().list()).toEqual([]);
+      },
+    );
+
+    it.each(['127.0.0.1', '::1', '::ffff:127.0.0.1'])(
+      'serves a connection from %s',
+      async (address) => {
+        expect((await callFrom(address)).status).toBe(200);
+      },
+    );
+  });
+
   describe('overlay bundle', () => {
     it('serves the bundle without caching', async () => {
       const reply = await call('/__ukazka/overlay.js');

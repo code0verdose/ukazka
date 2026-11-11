@@ -33,6 +33,13 @@ function hostnameOfHeader(value: string): string {
   return colon === -1 ? value : value.slice(0, colon);
 }
 
+const LOOPBACK_ADDRESSES: ReadonlySet<string> = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+/** True when the peer address of a connection is this machine. Unknown addresses are refused. */
+export function isLoopbackAddress(address: string | undefined): boolean {
+  return address !== undefined && LOOPBACK_ADDRESSES.has(address);
+}
+
 /** True when the Host header names this machine; anything else may be DNS rebinding. */
 export function isLocalHostHeader(value: string | undefined): boolean {
   if (!value) return false;

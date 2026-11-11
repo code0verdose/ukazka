@@ -116,11 +116,16 @@ describe('ukazka plugin: index.html', () => {
 });
 
 describe('ukazka plugin: dev server', () => {
-  function fakeServer() {
+  function fakeServer(host: string | boolean | undefined = undefined) {
     const use = vi.fn();
     const close = vi.fn(async () => {});
-    const server = { middlewares: { use }, close } as unknown as ViteDevServer;
-    return { server, use, close };
+    const warn = vi.fn();
+    const server = {
+      middlewares: { use },
+      close,
+      config: { server: { host }, logger: { warn, info: vi.fn() } },
+    } as unknown as ViteDevServer;
+    return { server, use, close, warn };
   }
 
   it('mounts the handler as a middleware', () => {
@@ -146,6 +151,29 @@ describe('ukazka plugin: dev server', () => {
     middleware({ url: '/src/main.tsx' }, {}, next);
     expect(next).toHaveBeenCalledTimes(1);
   });
+
+  it.each([true, '0.0.0.0', '192.168.1.5', '::'])(
+    'warns once when the server listens beyond this machine (host %s)',
+    (host) => {
+      const root = makeProject();
+      const plugin = resolved({ root }, root);
+      const { server, warn } = fakeServer(host);
+      (plugin.configureServer as ConfigureServerFn)(server);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]?.[0]).toMatch(/only answers requests from this machine/);
+    },
+  );
+
+  it.each([undefined, false, 'localhost', '127.0.0.1', '::1'])(
+    'stays quiet about the listening address for host %s',
+    (host) => {
+      const root = makeProject();
+      const plugin = resolved({ root }, root);
+      const { server, warn } = fakeServer(host);
+      (plugin.configureServer as ConfigureServerFn)(server);
+      expect(warn.mock.calls.filter(([m]) => /machine/.test(String(m)))).toEqual([]);
+    },
+  );
 
   it('closes the handler when the server closes', async () => {
     const root = makeProject();

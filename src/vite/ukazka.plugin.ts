@@ -14,6 +14,14 @@ export interface UkazkaViteOptions {
   hotkey?: string;
 }
 
+const LOCAL_LISTEN_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1']);
+
+/** True when Vite is told to listen on more than this machine (`--host`, `server.host`). */
+function listensBeyondLoopback(host: string | boolean | undefined): boolean {
+  if (host === undefined || host === false) return false;
+  return host === true || !LOCAL_LISTEN_HOSTS.has(host);
+}
+
 const JSX_FILE_PATTERN = /\.(jsx|tsx)$/;
 const NODE_MODULES_PATTERN = /[\\/]node_modules[\\/]/;
 
@@ -43,6 +51,12 @@ export function ukazka(options: UkazkaViteOptions = {}): Plugin {
     configureServer(server) {
       const handler = createUkazkaHandler({ root: root ?? findProjectRoot(process.cwd()) });
       server.middlewares.use(handler.handle);
+
+      if (listensBeyondLoopback(server.config.server.host)) {
+        server.config.logger.warn(
+          'ukazka only answers requests from this machine; other devices on the network get 403',
+        );
+      }
 
       const close = server.close.bind(server);
       server.close = async () => {
