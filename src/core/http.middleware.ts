@@ -1,20 +1,245 @@
-import { API_PREFIX } from '../shared';
+import { readFile } from 'node:fs/promises';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  API_PREFIX,
+  type Attachment,
+  applyAction,
+  createNote,
+  LIMITS,
+  type NoteEvent,
+  UkazkaError,
+  VERSION,
+} from '../shared';
+import { createAttachmentRepository, nextAttachmentIndex } from './attachment.repository';
+import { decodeAttachments } from './attachment-decode.util';
 import type { UkazkaHandler, UkazkaHandlerOptions } from './handler.types';
+import {
+  isLocalHostHeader,
+  isLocalOrigin,
+  MAX_BODY_BYTES,
+  parseJson,
+  readBody,
+  sendError,
+  sendJson,
+} from './http-request.util';
+import { createNoteRepository } from './note.repository';
+import { createNoteEventsService } from './note-events.service';
+import { parseCreateNoteInput, parseUserAction } from './note-validation.util';
 
-/** Placeholder until EPIC-001: answers 501 inside API_PREFIX and passes everything else on. */
-export function createUkazkaHandler(_options: UkazkaHandlerOptions): UkazkaHandler {
+/** Interval of the comment line that keeps idle event streams open. */
+export const SSE_HEARTBEAT_MS = 25_000;
+
+const CONTENT_TYPE_BY_EXT: Readonly<Record<string, string>> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
+
+function defaultOverlayFile(): string {
+  return join(dirname(fileURLToPath(import.meta.url)), 'overlay.js');
+}
+
+function isInsidePrefix(url: string | undefined): boolean {
+  if (!url) return false;
+  const path = url.split('?', 1)[0] ?? '';
+  return path === API_PREFIX || path.startsWith(`${API_PREFIX}/`);
+}
+
+function notFound(): never {
+  throw new UkazkaError('not_found', 'No such route');
+}
+
+/**
+ * Connect-style handler for everything under API_PREFIX: notes API, event stream,
+ * overlay bundle and attachment files.
+ */
+export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandler {
+  const { root } = options;
+  const overlayFile = options.overlayFile ?? defaultOverlayFile();
+  const warn = (message: string) => process.stderr.write(`ukazka: ${message}\n`);
+  const notes = createNoteRepository({ root, onWarning: warn });
+  const attachments = createAttachmentRepository(root);
+  const events = createNoteEventsService({ root, onWarning: warn });
+  const streams = new Set<ServerResponse>();
+  let closed = false;
+
+  async function readJsonBody(req: IncomingMessage): Promise<{ raw: Buffer; value: unknown }> {
+    const raw = await readBody(req, MAX_BODY_BYTES);
+    return { raw, value: parseJson(raw) };
+  }
+
+  /** JSON size without the attachment payloads must stay under LIMITS.jsonBytes. */
+  function assertJsonSize(raw: Buffer, uploads: ReadonlyArray<{ dataBase64: string }> | undefined) {
+    const payload = (uploads ?? []).reduce((sum, item) => sum + item.dataBase64.length, 0);
+    if (raw.length - payload > LIMITS.jsonBytes) {
+      throw new UkazkaError('too_large', `JSON body is larger than ${LIMITS.jsonBytes} bytes`);
+    }
+  }
+
+  async function createNoteRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const { raw, value } = await readJsonBody(req);
+    const input = parseCreateNoteInput(value);
+    assertJsonSize(raw, input.attachments);
+    const images = decodeAttachments(input.attachments);
+    const at = new Date().toISOString();
+    const note = await notes.create(async (id) => {
+      const saved = await attachments.save(id, 1, images);
+      try {
+        return createNote(id, input, { at, attachments: saved });
+      } catch (error) {
+        await attachments.remove(saved.map((item) => item.file));
+        throw error;
+      }
+    });
+    sendJson(res, 201, { note });
+  }
+
+  async function actionRoute(req: IncomingMessage, res: ServerResponse, id: number): Promise<void> {
+    const { raw, value } = await readJsonBody(req);
+    const action = parseUserAction(value);
+    const uploads = 'attachments' in action ? action.attachments : undefined;
+    assertJsonSize(raw, uploads);
+    const images = decodeAttachments(uploads);
+    const at = new Date().toISOString();
+    const note = await notes.update(id, async (current) => {
+      const saved: Attachment[] = await attachments.save(id, nextAttachmentIndex(current), images);
+      try {
+        return applyAction(current, action, { at, attachments: saved });
+      } catch (error) {
+        await attachments.remove(saved.map((item) => item.file));
+        throw error;
+      }
+    });
+    sendJson(res, 200, { note });
+  }
+
+  async function overlayRoute(res: ServerResponse): Promise<void> {
+    let bundle: Buffer;
+    try {
+      bundle = await readFile(overlayFile);
+    } catch {
+      throw new UkazkaError(
+        'not_found',
+        `Overlay bundle not found at ${overlayFile}. Run "pnpm build" first.`,
+      );
+    }
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Length', bundle.length);
+    res.end(bundle);
+  }
+
+  async function attachmentRoute(res: ServerResponse, encodedName: string): Promise<void> {
+    let name: string;
+    try {
+      name = decodeURIComponent(encodedName);
+    } catch {
+      return notFound();
+    }
+    if (!attachments.isValidName(name)) return notFound();
+    let bytes: Buffer;
+    try {
+      bytes = await readFile(attachments.pathOf(name));
+    } catch {
+      return notFound();
+    }
+    res.statusCode = 200;
+    res.setHeader(
+      'Content-Type',
+      CONTENT_TYPE_BY_EXT[name.slice(name.lastIndexOf('.') + 1)] ?? 'application/octet-stream',
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    res.setHeader('Content-Length', bytes.length);
+    res.end(bytes);
+  }
+
+  async function eventsRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    await events.ensureStarted();
+    if (closed) return notFound();
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+      'X-Accel-Buffering': 'no',
+    });
+    res.write(': connected\n\n');
+    streams.add(res);
+    const unsubscribe = events.subscribe((event: NoteEvent) => {
+      res.write(`event: note\ndata: ${JSON.stringify(event)}\n\n`);
+    });
+    const heartbeat = setInterval(() => res.write(': ping\n\n'), SSE_HEARTBEAT_MS);
+    heartbeat.unref();
+    const release = () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+      streams.delete(res);
+    };
+    req.once('close', release);
+    res.once('close', release);
+  }
+
+  async function dispatch(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!isLocalHostHeader(req.headers.host)) {
+      throw new UkazkaError('forbidden', 'Host is not allowed');
+    }
+    const origin = req.headers.origin;
+    const localOrigin = origin !== undefined && isLocalOrigin(origin);
+    if (localOrigin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+    }
+    const method = req.method ?? 'GET';
+    if (origin !== undefined && !localOrigin && method !== 'GET') {
+      throw new UkazkaError('forbidden', 'Origin is not allowed');
+    }
+    if (method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Max-Age', '600');
+      res.end();
+      return;
+    }
+
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    const route = url.pathname.slice(API_PREFIX.length) || '/';
+
+    if (method === 'GET') {
+      if (route === '/overlay.js') return overlayRoute(res);
+      if (route === '/api/health') return sendJson(res, 200, { name: 'ukazka', version: VERSION });
+      if (route === '/api/notes') return sendJson(res, 200, { notes: await notes.list() });
+      if (route === '/api/events') return eventsRoute(req, res);
+      const file = /^\/api\/attachments\/([^/]+)$/.exec(route);
+      if (file?.[1]) return attachmentRoute(res, file[1]);
+    } else if (method === 'POST') {
+      if (route === '/api/notes') return createNoteRoute(req, res);
+      const action = /^\/api\/notes\/(\d+)\/actions$/.exec(route);
+      if (action?.[1]) return actionRoute(req, res, Number(action[1]));
+    }
+    return notFound();
+  }
+
   return {
     handle(req, res, next) {
-      if (!req.url?.startsWith(API_PREFIX)) {
+      if (!isInsidePrefix(req.url)) {
         if (next) return next();
         res.statusCode = 404;
         res.end();
         return;
       }
-      res.statusCode = 501;
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ error: { code: 'internal', message: 'Not implemented' } }));
+      dispatch(req, res).catch((error: unknown) => sendError(res, error, (e) => warn(String(e))));
     },
-    async close() {},
+    async close() {
+      closed = true;
+      for (const stream of streams) stream.end();
+      streams.clear();
+      await events.close();
+    },
   };
 }

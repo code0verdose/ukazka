@@ -1,0 +1,131 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import {
+  type ApiErrorBody,
+  type ApiErrorCode,
+  LIMITS,
+  LOCAL_HOSTNAME_PATTERN,
+  NoteValidationError,
+  UkazkaError,
+} from '../shared';
+
+export const STATUS_BY_CODE: Readonly<Record<ApiErrorCode, number>> = {
+  bad_request: 400,
+  forbidden: 403,
+  not_found: 404,
+  invalid_transition: 409,
+  too_large: 413,
+  unsupported_media: 415,
+  internal: 500,
+};
+
+/** Largest body worth reading: the json limit plus every attachment as base64. */
+export const MAX_BODY_BYTES =
+  LIMITS.jsonBytes +
+  LIMITS.attachmentsPerMessage * (Math.ceil(LIMITS.attachmentBytes / 3) * 4 + 64);
+
+/** Host name of a "Host" header value, without the port: "[::1]:5173" gives "[::1]". */
+function hostnameOfHeader(value: string): string {
+  if (value.startsWith('[')) {
+    const end = value.indexOf(']');
+    return end === -1 ? value : value.slice(0, end + 1);
+  }
+  const colon = value.indexOf(':');
+  return colon === -1 ? value : value.slice(0, colon);
+}
+
+/** True when the Host header names this machine; anything else may be DNS rebinding. */
+export function isLocalHostHeader(value: string | undefined): boolean {
+  if (!value) return false;
+  return LOCAL_HOSTNAME_PATTERN.test(hostnameOfHeader(value));
+}
+
+/** True for an Origin header whose host is local. The opaque origin "null" is not local. */
+export function isLocalOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      LOCAL_HOSTNAME_PATTERN.test(url.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  const payload = JSON.stringify(body);
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Length', Buffer.byteLength(payload));
+  res.end(payload);
+}
+
+/** Maps any thrown value to an ApiErrorBody response. Unknown errors become a generic 500. */
+export function sendError(
+  res: ServerResponse,
+  error: unknown,
+  onUnexpected?: (e: unknown) => void,
+): void {
+  const known = error instanceof UkazkaError;
+  if (!known) onUnexpected?.(error);
+  const code: ApiErrorCode = known ? error.code : 'internal';
+  const body: ApiErrorBody = {
+    error: { code, message: known ? error.message : 'Internal error' },
+  };
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  // After refusing a body we did not read, the connection cannot be reused.
+  if (code === 'too_large') res.setHeader('Connection', 'close');
+  sendJson(res, STATUS_BY_CODE[code], body);
+}
+
+/** Reads the request body, refusing anything larger than `maxBytes`. */
+export function readBody(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const declared = Number(req.headers['content-length']);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      reject(new UkazkaError('too_large', 'Request body is too large'));
+      return;
+    }
+    const chunks: Buffer[] = [];
+    let total = 0;
+    const onData = (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        cleanup();
+        req.pause();
+        reject(new UkazkaError('too_large', 'Request body is too large'));
+        return;
+      }
+      chunks.push(chunk);
+    };
+    const onEnd = () => {
+      cleanup();
+      resolve(Buffer.concat(chunks));
+    };
+    const onError = (error: Error) => {
+      cleanup();
+      reject(error);
+    };
+    function cleanup() {
+      req.off('data', onData);
+      req.off('end', onEnd);
+      req.off('error', onError);
+    }
+    req.on('data', onData);
+    req.on('end', onEnd);
+    req.on('error', onError);
+  });
+}
+
+/** Parses a JSON body; an empty or malformed body is a bad_request. */
+export function parseJson(body: Buffer): unknown {
+  try {
+    return JSON.parse(body.toString('utf8'));
+  } catch {
+    throw new NoteValidationError('Body is not valid JSON');
+  }
+}

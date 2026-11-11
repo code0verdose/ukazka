@@ -1,0 +1,475 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, request, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyAction, LIMITS, type Note } from '../shared';
+import type { UkazkaHandler } from './handler.types';
+import { createUkazkaHandler } from './http.middleware';
+import { createNoteRepository } from './note.repository';
+import { imageBytes, upload, validCreateInput } from './note-input.fixture';
+
+interface Reply {
+  status: number;
+  headers: IncomingMessage['headers'];
+  text: string;
+  // biome-ignore lint/suspicious/noExplicitAny: test helper, replies are inspected loosely
+  json: () => any;
+}
+
+describe('ukazka http handler', () => {
+  let root: string;
+  let server: Server;
+  let handler: UkazkaHandler;
+  let port: number;
+  let overlayFile: string;
+
+  function call(
+    path: string,
+    init: { method?: string; headers?: Record<string, string>; body?: string | Buffer } = {},
+  ): Promise<Reply> {
+    return new Promise((resolve, reject) => {
+      const req = request(
+        { host: '127.0.0.1', port, path, method: init.method ?? 'GET', headers: init.headers },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => {
+            const text = Buffer.concat(chunks).toString('utf8');
+            resolve({
+              status: res.statusCode ?? 0,
+              headers: res.headers,
+              text,
+              json: () => JSON.parse(text),
+            });
+          });
+        },
+      );
+      req.on('error', reject);
+      req.end(init.body);
+    });
+  }
+
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    call(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+
+  const createViaApi = async (overrides = {}) => {
+    const reply = await post('/__ukazka/api/notes', { ...validCreateInput(), ...overrides });
+    expect(reply.status).toBe(201);
+    return reply.json().note as Note;
+  };
+
+  const repo = () => createNoteRepository({ root, onWarning: () => undefined });
+
+  beforeEach(async () => {
+    root = mkdtempSync(join(tmpdir(), 'ukazka-http-'));
+    overlayFile = join(root, 'overlay-test.js');
+    writeFileSync(overlayFile, 'console.log("overlay")');
+    handler = createUkazkaHandler({ root, overlayFile });
+    server = createServer((req, res) => handler.handle(req, res));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    port = (server.address() as AddressInfo).port;
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await handler.close();
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  describe('routing', () => {
+    it('answers health', async () => {
+      const reply = await call('/__ukazka/api/health');
+
+      expect(reply.status).toBe(200);
+      expect(reply.json()).toMatchObject({ name: 'ukazka' });
+      expect(reply.headers['content-type']).toContain('application/json');
+    });
+
+    it('passes foreign paths on to next and answers 404 without it', async () => {
+      const next = vi.fn();
+      const passthrough = createUkazkaHandler({ root, overlayFile });
+      const req = { url: '/app/page', headers: {} } as IncomingMessage;
+      passthrough.handle(req, {} as never, next);
+      await passthrough.close();
+      expect(next).toHaveBeenCalledTimes(1);
+
+      const reply = await call('/somewhere/else');
+      expect(reply.status).toBe(404);
+      const lookalike = await call('/__ukazkaX/api/health');
+      expect(lookalike.status).toBe(404);
+    });
+
+    it('answers unknown routes inside the prefix with a json 404', async () => {
+      const reply = await call('/__ukazka/api/nothing');
+
+      expect(reply.status).toBe(404);
+      expect(reply.json().error.code).toBe('not_found');
+    });
+  });
+
+  describe('notes', () => {
+    it('creates a note, stores it as a file and lists it', async () => {
+      const note = await createViaApi();
+
+      expect(note).toMatchObject({ id: 1, status: 'open' });
+      expect(existsSync(join(root, '.ukazka', 'notes', '0001.json'))).toBe(true);
+      const list = (await call('/__ukazka/api/notes')).json();
+      expect(list.notes.map((n: Note) => n.id)).toEqual([1]);
+    });
+
+    it('rejects an invalid body and broken json with bad_request', async () => {
+      const invalid = await post('/__ukazka/api/notes', { text: 'only text' });
+      const broken = await post('/__ukazka/api/notes', '{ nope');
+      const empty = await post('/__ukazka/api/notes', { ...validCreateInput(), text: '   ' });
+
+      for (const reply of [invalid, broken, empty]) {
+        expect(reply.status).toBe(400);
+        expect(reply.json().error.code).toBe('bad_request');
+      }
+    });
+
+    it('does not lose notes created at the same moment', async () => {
+      const replies = await Promise.all(
+        Array.from({ length: 12 }, () => post('/__ukazka/api/notes', validCreateInput())),
+      );
+
+      const ids = replies.map((reply) => reply.json().note.id as number).sort((a, b) => a - b);
+      expect(ids).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
+    });
+
+    it('applies a developer action and returns the updated note', async () => {
+      const note = await createViaApi();
+
+      const reply = await post(`/__ukazka/api/notes/${note.id}/actions`, {
+        type: 'reply',
+        text: 'one more thing',
+      });
+
+      expect(reply.status).toBe(200);
+      expect(reply.json().note.thread.at(-1)).toMatchObject({
+        kind: 'reply',
+        text: 'one more thing',
+      });
+    });
+
+    it('answers 409 for a transition the status does not allow', async () => {
+      const note = await createViaApi();
+
+      const reply = await post(`/__ukazka/api/notes/${note.id}/actions`, { type: 'accept' });
+
+      expect(reply.status).toBe(409);
+      expect(reply.json().error.code).toBe('invalid_transition');
+    });
+
+    it('answers 404 for a missing note and 404 for a non-numeric id', async () => {
+      expect((await post('/__ukazka/api/notes/99/actions', { type: 'dismiss' })).status).toBe(404);
+      expect((await post('/__ukazka/api/notes/abc/actions', { type: 'dismiss' })).status).toBe(404);
+    });
+
+    it('refuses an agent action sent over http and leaves the note alone', async () => {
+      const note = await createViaApi();
+
+      for (const body of [
+        { type: 'start' },
+        { type: 'resolve', text: 'done' },
+        { type: 'ask', text: 'why?' },
+      ]) {
+        const reply = await post(`/__ukazka/api/notes/${note.id}/actions`, body);
+        expect(reply.status).toBe(403);
+        expect(reply.json().error.code).toBe('forbidden');
+      }
+      expect((await repo().get(note.id)).status).toBe('open');
+      expect((await repo().get(note.id)).thread).toHaveLength(1);
+    });
+
+    it('lets the developer accept after the agent resolved it through the store', async () => {
+      const note = await createViaApi();
+      await repo().update(note.id, (n) =>
+        applyAction(n, { type: 'resolve', text: 'fixed' }, { at: new Date().toISOString() }),
+      );
+
+      const reply = await post(`/__ukazka/api/notes/${note.id}/actions`, { type: 'accept' });
+
+      expect(reply.status).toBe(200);
+      expect(reply.json().note.status).toBe('done');
+    });
+  });
+
+  describe('request protection', () => {
+    it.each(['evil.example.com', 'localhost.evil.com', '127.0.0.1.evil.com'])(
+      'refuses Host "%s" with 403',
+      async (host) => {
+        const reply = await call('/__ukazka/api/health', { headers: { host } });
+
+        expect(reply.status).toBe(403);
+        expect(reply.json().error.code).toBe('forbidden');
+      },
+    );
+
+    it.each(['localhost:5173', '127.0.0.1:4747', '[::1]:5173', 'app.localhost:3000', 'localhost'])(
+      'accepts Host "%s"',
+      async (host) => {
+        expect((await call('/__ukazka/api/health', { headers: { host } })).status).toBe(200);
+      },
+    );
+
+    it('refuses a write from a foreign or opaque origin and stores nothing', async () => {
+      for (const origin of ['https://evil.example.com', 'null', 'http://localhost.evil.com']) {
+        const reply = await post('/__ukazka/api/notes', validCreateInput(), { origin });
+        expect(reply.status).toBe(403);
+      }
+      expect(await repo().list()).toEqual([]);
+    });
+
+    it('accepts a write from a local origin and answers with CORS headers', async () => {
+      const origin = 'http://localhost:5173';
+
+      const reply = await post('/__ukazka/api/notes', validCreateInput(), { origin });
+
+      expect(reply.status).toBe(201);
+      expect(reply.headers['access-control-allow-origin']).toBe(origin);
+      expect(reply.headers.vary).toContain('Origin');
+    });
+
+    it('does not hand CORS headers to a foreign origin even on reads', async () => {
+      const reply = await call('/__ukazka/api/notes', {
+        headers: { origin: 'https://evil.example.com' },
+      });
+
+      expect(reply.headers['access-control-allow-origin']).toBeUndefined();
+    });
+
+    it('answers a preflight from a local origin and refuses a foreign one', async () => {
+      const local = await call('/__ukazka/api/notes', {
+        method: 'OPTIONS',
+        headers: { origin: 'http://127.0.0.1:5173', 'access-control-request-method': 'POST' },
+      });
+      const foreign = await call('/__ukazka/api/notes', {
+        method: 'OPTIONS',
+        headers: { origin: 'https://evil.example.com', 'access-control-request-method': 'POST' },
+      });
+
+      expect(local.status).toBe(204);
+      expect(local.headers['access-control-allow-origin']).toBe('http://127.0.0.1:5173');
+      expect(local.headers['access-control-allow-methods']).toContain('POST');
+      expect(local.headers['access-control-allow-headers']?.toLowerCase()).toContain(
+        'content-type',
+      );
+      expect(foreign.status).toBe(403);
+    });
+
+    it('answers 413 for a json body over the limit', async () => {
+      const reply = await post('/__ukazka/api/notes', {
+        ...validCreateInput(),
+        text: 'x'.repeat(LIMITS.jsonBytes + 10),
+      });
+
+      expect(reply.status).toBe(413);
+      expect(reply.json().error.code).toBe('too_large');
+      expect(await repo().list()).toEqual([]);
+    });
+
+    it('does not count attachment data against the json limit', async () => {
+      const big = upload('png', 'image/png', 1024 * 1024);
+
+      const reply = await post('/__ukazka/api/notes', {
+        ...validCreateInput(),
+        attachments: [big],
+      });
+
+      expect(reply.status).toBe(201);
+    });
+
+    it('answers 413 for an oversized attachment and 413 for too many', async () => {
+      const huge = upload('png', 'image/png', LIMITS.attachmentBytes + 1);
+      const tooBig = await post('/__ukazka/api/notes', {
+        ...validCreateInput(),
+        attachments: [huge],
+      });
+      const five = Array.from({ length: 5 }, () => upload('png'));
+      const tooMany = await post('/__ukazka/api/notes', {
+        ...validCreateInput(),
+        attachments: five,
+      });
+
+      expect(tooBig.status).toBe(413);
+      expect(tooMany.status).toBe(413);
+      expect(await repo().list()).toEqual([]);
+    });
+
+    it('answers 415 when the content is not an image whatever the mime says, with nothing stored', async () => {
+      const reply = await post('/__ukazka/api/notes', {
+        ...validCreateInput(),
+        attachments: [upload('text', 'image/png')],
+      });
+
+      expect(reply.status).toBe(415);
+      expect(reply.json().error.code).toBe('unsupported_media');
+      expect(await repo().list()).toEqual([]);
+    });
+  });
+
+  describe('attachments', () => {
+    it('stores an image, numbers it across messages and serves it with nosniff', async () => {
+      const note = await createViaApi({
+        attachments: [upload('png'), upload('jpeg', 'image/png')],
+      });
+      expect(note.thread[0]?.attachments?.map((a) => a.file)).toEqual(['1-1.png', '1-2.jpg']);
+
+      const reply = await post(`/__ukazka/api/notes/${note.id}/actions`, {
+        type: 'reply',
+        text: 'see this',
+        attachments: [upload('gif')],
+      });
+      expect(reply.json().note.thread[1].attachments[0].file).toBe('1-3.gif');
+
+      const served = await call('/__ukazka/api/attachments/1-2.jpg');
+      expect(served.status).toBe(200);
+      expect(served.headers['content-type']).toBe('image/jpeg');
+      expect(served.headers['x-content-type-options']).toBe('nosniff');
+      expect(served.text.length).toBe(imageBytes('jpeg').length);
+    });
+
+    it('removes saved files when the action turns out to be invalid', async () => {
+      const note = await createViaApi();
+
+      const reply = await post(`/__ukazka/api/notes/${note.id}/actions`, {
+        type: 'reopen',
+        text: 'again',
+        attachments: [upload('png')],
+      });
+
+      expect(reply.status).toBe(409);
+      expect(existsSync(join(root, '.ukazka', 'attachments', '1-1.png'))).toBe(false);
+    });
+
+    it('refuses names outside the generated pattern, including traversal', async () => {
+      await createViaApi({ attachments: [upload('png')] });
+      const attempts = [
+        '..%2F..%2Fnotes%2F0001.json',
+        '..%2F1-1.png',
+        '%2e%2e%2f1-1.png',
+        '1-1.svg',
+        '1-1.PNG',
+        'x',
+      ];
+
+      for (const name of attempts) {
+        const reply = await call(`/__ukazka/api/attachments/${name}`);
+        expect(reply.status, name).toBe(404);
+      }
+      expect((await call('/__ukazka/api/attachments/9-9.png')).status).toBe(404);
+      expect((await call('/__ukazka/api/attachments/%E0%A4%A')).status).toBe(404);
+    });
+  });
+
+  describe('overlay bundle', () => {
+    it('serves the bundle without caching', async () => {
+      const reply = await call('/__ukazka/overlay.js');
+
+      expect(reply.status).toBe(200);
+      expect(reply.headers['cache-control']).toBe('no-store');
+      expect(reply.headers['content-type']).toContain('javascript');
+      expect(reply.text).toBe(readFileSync(overlayFile, 'utf8'));
+    });
+
+    it('explains how to build it when the file is missing', async () => {
+      rmSync(overlayFile);
+
+      const reply = await call('/__ukazka/overlay.js');
+
+      expect(reply.status).toBe(404);
+      expect(reply.json().error.message).toMatch(/pnpm build/);
+    });
+  });
+
+  describe('event stream', () => {
+    function openStream(headers: Record<string, string> = {}) {
+      return new Promise<{ res: IncomingMessage; chunks: string[]; ended: Promise<void> }>(
+        (resolve, reject) => {
+          const req = request(
+            { host: '127.0.0.1', port, path: '/__ukazka/api/events', headers },
+            (res) => {
+              const chunks: string[] = [];
+              res.setEncoding('utf8');
+              res.on('data', (chunk: string) => chunks.push(chunk));
+              const ended = new Promise<void>((done) => res.on('end', done));
+              resolve({ res, chunks, ended });
+            },
+          );
+          req.on('error', reject);
+          req.end();
+        },
+      );
+    }
+
+    const waitFor = async (check: () => boolean, ms = 3000) => {
+      const start = Date.now();
+      while (!check()) {
+        if (Date.now() - start > ms) throw new Error('timed out');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    };
+
+    it('streams events with the right headers', async () => {
+      const { res, chunks } = await openStream();
+
+      expect(res.statusCode).toBe(200);
+      expect(res.headers['content-type']).toContain('text/event-stream');
+      expect(res.headers['cache-control']).toContain('no-cache');
+      await waitFor(() => chunks.join('').includes(': connected'));
+    });
+
+    it('delivers a change made by a separate store instance (the CLI case)', async () => {
+      const note = await createViaApi();
+      const { chunks } = await openStream();
+      await waitFor(() => chunks.join('').includes(': connected'));
+
+      await createNoteRepository({ root, onWarning: () => undefined }).update(note.id, (n) =>
+        applyAction(n, { type: 'start' }, { at: new Date().toISOString(), agent: 'claude' }),
+      );
+      await waitFor(() => chunks.join('').includes('event: note'));
+
+      const data = chunks
+        .join('')
+        .split('\n')
+        .find((line) => line.startsWith('data: '));
+      const event = JSON.parse(data?.slice(6) ?? '{}');
+      expect(event).toMatchObject({ type: 'upsert', note: { id: note.id, status: 'in_progress' } });
+    });
+
+    it('sends a heartbeat comment every 25 seconds', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const { chunks } = await openStream();
+      await waitFor(() => chunks.join('').includes(': connected'));
+      expect(chunks.join('')).not.toContain(': ping');
+
+      vi.advanceTimersByTime(25_000);
+
+      await waitFor(() => chunks.join('').includes(': ping'));
+    });
+
+    it('ends open streams when the handler is closed', async () => {
+      const { chunks, ended } = await openStream();
+      await waitFor(() => chunks.join('').includes(': connected'));
+
+      await handler.close();
+
+      await ended;
+    });
+
+    it('refuses a foreign host on the stream too', async () => {
+      const reply = await call('/__ukazka/api/events', { headers: { host: 'evil.example.com' } });
+
+      expect(reply.status).toBe(403);
+    });
+  });
+});
