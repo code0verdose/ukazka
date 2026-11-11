@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CRUMBS_HEIGHT } from './inspect.styles';
 import { key, mountInspect } from './inspect.test-helpers';
 
 let bundle: ReturnType<typeof mountInspect>;
@@ -94,7 +95,7 @@ describe('breadcrumbs', () => {
   });
 
   it('reserves room at the bottom while the mode is on and releases it after', () => {
-    expect(bundle.ctx.host.style.getPropertyValue('--uk-inset-bottom')).toBe('28px');
+    expect(bundle.ctx.host.style.getPropertyValue('--uk-inset-bottom')).toBe(`${CRUMBS_HEIGHT}px`);
     bundle.ctx.store.set({ mode: 'off' });
     expect(bundle.ctx.host.style.getPropertyValue('--uk-inset-bottom')).toBe('0px');
     expect(nav().hasAttribute('data-empty')).toBe(true);

@@ -1,4 +1,6 @@
-export const CRUMBS_HEIGHT = 28;
+import { SIZES } from '../shell/metrics.constant';
+
+export const CRUMBS_HEIGHT = SIZES.crumbsHeight;
 
 export const INSPECT_CSS = `
 .hl-part {
@@ -55,7 +57,6 @@ export const INSPECT_CSS = `
   position: absolute;
   left: 0;
   top: 0;
-  font-size: 11px;
   pointer-events: none;
 }
 .uk-chip .hl-comp { color: var(--uk-accent); }
@@ -68,8 +69,9 @@ export const INSPECT_CSS = `
   height: ${CRUMBS_HEIGHT}px;
   display: flex;
   align-items: center;
-  padding: 0 8px;
+  padding: 0 12px;
   overflow: hidden;
+  font-size: var(--uk-font-small);
   background: var(--uk-bg);
   border-top: 1px solid var(--uk-border);
   pointer-events: auto;
@@ -79,7 +81,7 @@ export const INSPECT_CSS = `
 .crumbs li { display: flex; align-items: center; flex: none; }
 .crumbs li + li::before {
   content: '\\203A' / '';
-  padding: 0 2px;
+  padding: 0 4px;
   color: var(--uk-text-dim);
 }
 .crumbs li.gap { color: var(--uk-text-dim); }
@@ -87,11 +89,13 @@ export const INSPECT_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 20px;
-  padding: 0 6px;
+  padding: ${SIZES.crumbPaddingY}px ${SIZES.crumbPaddingX}px;
+  line-height: 18px;
   border-radius: var(--uk-radius-chip);
   color: var(--uk-text-dim);
+  transition: background-color 120ms var(--uk-ease), color 120ms var(--uk-ease);
 }
+.crumb:active { transform: scale(0.97); }
 .crumb:hover { background: var(--uk-bg-hover); color: var(--uk-text); }
 .crumb[aria-current='true'] { color: var(--uk-text); background: var(--uk-bg-hover); }
 .crumb[data-deeper] { opacity: 0.6; }

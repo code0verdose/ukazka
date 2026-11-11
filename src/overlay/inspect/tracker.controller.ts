@@ -1,4 +1,5 @@
 import { componentChain, displayComponent, elementLabel } from '../anchor';
+import { SIZES } from '../shell/metrics.constant';
 import type { Box, OverlayContext, Size } from '../shell/overlay-context.types';
 import { type BoxMetrics, readBoxMetrics, sameBox, toBox } from './box-metrics.util';
 import type { ChipContent, HighlightView } from './highlight.view';
@@ -119,8 +120,8 @@ export function createTracker(
     const placeChip = (size: Size) => {
       const prefer: ChipSide[] = chipSide === 'top' ? ['top', 'bottom'] : ['bottom', 'top'];
       const placement = ctx.place(hoverRect ?? { x: 0, y: 0, width: 0, height: 0 }, size, prefer, {
-        gap: 4,
-        margin: 4,
+        gap: SIZES.chipGap,
+        margin: SIZES.chipMargin,
         fallback: 'inside',
       });
       // Stick to the chosen side until it stops fitting, so the chip does not flip at the edge.

@@ -131,16 +131,16 @@ describe('hover highlight', () => {
     expect(chip.hidden).toBe(false);
     expect(chip.textContent).toContain('div');
     expect(chip.textContent).toContain('200 × 80');
-    expect(chip.style.transform).toBe('translate(100px, 116px)');
+    expect(chip.style.transform).toBe('translate(100px, 112px)');
   });
 
   it('drops the chip below when there is no room above and keeps it there', async () => {
     setRect(byId('one'), { x: 100, y: 2, width: 200, height: 80 });
     await hoverOne();
-    expect(part('chip').style.transform).toBe('translate(100px, 86px)');
+    expect(part('chip').style.transform).toBe('translate(100px, 90px)');
     setRect(byId('one'), { x: 100, y: 200, width: 200, height: 80 });
     await frame();
-    expect(part('chip').style.transform).toBe('translate(100px, 284px)');
+    expect(part('chip').style.transform).toBe('translate(100px, 288px)');
   });
 
   it('updates the size in the chip when the element is resized', async () => {
