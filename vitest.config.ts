@@ -8,7 +8,14 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/**/*.types.ts', 'src/**/index.ts', 'src/globals.d.ts'],
+      exclude: [
+        'src/**/*.test.ts',
+        'src/**/*.test-helpers.ts',
+        'src/**/*.fixture.ts',
+        'src/**/*.types.ts',
+        'src/**/index.ts',
+        'src/globals.d.ts',
+      ],
     },
   },
 });
