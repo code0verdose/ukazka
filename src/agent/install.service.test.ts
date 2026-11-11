@@ -158,7 +158,8 @@ describe('installAgentCommands', () => {
       expect(second.written).toEqual([]);
       expect(second.replaced).toEqual([]);
       expect(second.unchanged.sort()).toEqual(first.written.sort());
-      expect(statSync(claude).mtimeMs).toBe(past.getTime());
+      // The file system keeps nanoseconds, so the float may be a hair off the integer.
+      expect(statSync(claude).mtimeMs).toBeCloseTo(past.getTime(), 0);
     });
 
     it('reports a skill that differs as replaced, and replaces it', async () => {
