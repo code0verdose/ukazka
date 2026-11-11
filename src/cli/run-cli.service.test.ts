@@ -410,6 +410,89 @@ describe('runCli', () => {
       await expect(fetch(`${url}/__ukazka/api/health`)).rejects.toThrow();
     });
 
+    async function startServe(args: string[]) {
+      const controller = new AbortController();
+      let out = '';
+      const running = runCli(['serve', '--port', '0', ...args], {
+        stdout: { write: (text) => (out += text) },
+        stderr: { write: () => undefined },
+        cwd: root,
+        env: {},
+        homeDir: home,
+        signal: controller.signal,
+      });
+      const start = Date.now();
+      while (!/http:\/\/127\.0\.0\.1:\d+/.test(out)) {
+        if (Date.now() - start > 3000) throw new Error('server did not start');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const url = /http:\/\/127\.0\.0\.1:\d+/.exec(out)?.[0] ?? '';
+      return {
+        url,
+        out: () => out,
+        stop: async () => {
+          controller.abort();
+          await running;
+        },
+      };
+    }
+
+    it('trusts only its own origin without --allow-origin and says so', async () => {
+      const served = await startServe([]);
+      const foreign = await fetch(`${served.url}/__ukazka/api/notes`, {
+        headers: { origin: 'http://localhost:5173' },
+      });
+      const own = await fetch(`${served.url}/__ukazka/api/notes`, {
+        headers: { origin: served.url },
+      });
+      const text = served.out();
+      await served.stop();
+
+      expect(foreign.status).toBe(403);
+      expect(own.status).toBe(200);
+      expect(text).toContain('--allow-origin');
+      expect(text).toMatch(/источник/);
+    });
+
+    it('accepts a repeated --allow-origin and lists the origins at start', async () => {
+      const served = await startServe([
+        '--allow-origin',
+        'http://localhost:5173',
+        '--allow-origin=http://localhost:3000/',
+      ]);
+      const first = await fetch(`${served.url}/__ukazka/api/notes`, {
+        headers: { origin: 'http://localhost:5173' },
+      });
+      const second = await fetch(`${served.url}/__ukazka/api/notes`, {
+        headers: { origin: 'http://localhost:3000' },
+      });
+      const other = await fetch(`${served.url}/__ukazka/api/notes`, {
+        headers: { origin: 'http://localhost:4000' },
+      });
+      const text = served.out();
+      await served.stop();
+
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      expect(other.status).toBe(403);
+      expect(text).toContain('http://localhost:5173');
+      expect(text).toContain('http://localhost:3000');
+    });
+
+    it.each(['localhost:5173', 'null', 'ftp://localhost', 'http://localhost:5173/app', '*'])(
+      'exits 2 for the invalid --allow-origin "%s"',
+      async (origin) => {
+        const { code, err } = await run(['serve', '--port', '0', '--allow-origin', origin]);
+
+        expect(code).toBe(2);
+        expect(err).toContain('--allow-origin');
+      },
+    );
+
+    it('describes --allow-origin in the usage text', async () => {
+      expect((await run(['--help'])).out).toContain('--allow-origin');
+    });
+
     it('exits 2 for a bad port', async () => {
       for (const port of ['abc', '70000', '-1']) {
         expect((await run(['serve', '--port', port])).code).toBe(2);

@@ -16,10 +16,11 @@ import { createAttachmentRepository, nextAttachmentIndex } from './attachment.re
 import { decodeAttachments } from './attachment-decode.util';
 import type { UkazkaHandler, UkazkaHandlerOptions } from './handler.types';
 import {
+  isJsonContentType,
   isLocalHostHeader,
-  isLocalOrigin,
   isLoopbackAddress,
   MAX_BODY_BYTES,
+  normalizeOrigin,
   parseJson,
   readBody,
   sendError,
@@ -66,6 +67,21 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
   const events = createNoteEventsService({ root, onWarning: warn });
   const streams = new Set<ServerResponse>();
   let closed = false;
+  const allowedOrigins = new Set(
+    (options.allowedOrigins ?? []).flatMap((value) => {
+      const origin = normalizeOrigin(value);
+      return origin ? [origin] : [];
+    }),
+  );
+
+  /** The handler's own origin is built from the request; any other must be listed. */
+  function isAllowedOrigin(req: IncomingMessage, origin: string): boolean {
+    const normalized = normalizeOrigin(origin);
+    if (normalized === null) return false;
+    const scheme = (req.socket as { encrypted?: boolean }).encrypted ? 'https' : 'http';
+    const own = normalizeOrigin(`${scheme}://${req.headers.host ?? ''}`);
+    return normalized === own || allowedOrigins.has(normalized);
+  }
 
   async function readJsonBody(req: IncomingMessage): Promise<{ raw: Buffer; value: unknown }> {
     const raw = await readBody(req, MAX_BODY_BYTES);
@@ -200,14 +216,19 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
       throw new UkazkaError('forbidden', 'Host is not allowed');
     }
     const origin = req.headers.origin;
-    const localOrigin = origin !== undefined && isLocalOrigin(origin);
-    if (localOrigin) {
+    const originAllowed = origin !== undefined && isAllowedOrigin(req, origin);
+    if (originAllowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
     }
     const method = req.method ?? 'GET';
-    if (origin !== undefined && !localOrigin) {
+    if (origin !== undefined && !originAllowed) {
       throw new UkazkaError('forbidden', 'Origin is not allowed');
+    }
+    // A request without Origin (an image tag, a no-cors fetch) still says where it comes from.
+    const site = req.headers['sec-fetch-site'];
+    if ((site === 'cross-site' || site === 'same-site') && !originAllowed) {
+      throw new UkazkaError('forbidden', 'Cross-site requests are not allowed');
     }
     if (method === 'OPTIONS') {
       res.statusCode = 204;
@@ -216,6 +237,10 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
       res.setHeader('Access-Control-Max-Age', '600');
       res.end();
       return;
+    }
+
+    if (method !== 'GET' && method !== 'HEAD' && !isJsonContentType(req.headers['content-type'])) {
+      throw new UkazkaError('unsupported_media', 'Content-Type must be application/json');
     }
 
     const url = new URL(req.url ?? '/', 'http://localhost');

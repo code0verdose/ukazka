@@ -5,6 +5,11 @@ export interface UkazkaHandlerOptions {
   root: string;
   /** Path to the overlay bundle. Defaults to "overlay.js" next to the running module. */
   overlayFile?: string;
+  /**
+   * Origins (scheme, host, port) besides the handler's own that may call it, e.g.
+   * "http://localhost:5173" for pages served by another dev server. Default: none.
+   */
+  allowedOrigins?: string[];
 }
 
 /**

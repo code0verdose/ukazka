@@ -46,17 +46,20 @@ export function isLocalHostHeader(value: string | undefined): boolean {
   return LOCAL_HOSTNAME_PATTERN.test(hostnameOfHeader(value));
 }
 
-/** True for an Origin header whose host is local. The opaque origin "null" is not local. */
-export function isLocalOrigin(value: string): boolean {
+/** Canonical form of an origin ("HTTP://Localhost:80/" gives "http://localhost"), or null. */
+export function normalizeOrigin(value: string): string | null {
   try {
     const url = new URL(value);
-    return (
-      (url.protocol === 'http:' || url.protocol === 'https:') &&
-      LOCAL_HOSTNAME_PATTERN.test(url.hostname)
-    );
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return url.origin;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** True when the Content-Type header names JSON, parameters and letter case aside. */
+export function isJsonContentType(value: string | undefined): boolean {
+  return value?.split(';', 1)[0]?.trim().toLowerCase() === 'application/json';
 }
 
 export function sendJson(res: ServerResponse, status: number, body: unknown): void {

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAction, LIMITS, type Note } from '../shared';
-import type { UkazkaHandler } from './handler.types';
+import type { UkazkaHandler, UkazkaHandlerOptions } from './handler.types';
 import { createUkazkaHandler } from './http.middleware';
 import { createNoteRepository } from './note.repository';
 import { imageBytes, upload, validCreateInput } from './note-input.fixture';
@@ -221,6 +221,19 @@ describe('ukazka http handler', () => {
       },
     );
 
+    /** Replaces the running handler and server with ones built from `options`. */
+    async function restart(options: Partial<UkazkaHandlerOptions>) {
+      await handler.close();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+      handler = createUkazkaHandler({ root, overlayFile, ...options });
+      server = createServer((req, res) => handler.handle(req, res));
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      port = (server.address() as AddressInfo).port;
+    }
+
+    const own = () => `http://127.0.0.1:${port}`;
+
     it('refuses a write from a foreign or opaque origin and stores nothing', async () => {
       for (const origin of ['https://evil.example.com', 'null', 'http://localhost.evil.com']) {
         const reply = await post('/__ukazka/api/notes', validCreateInput(), { origin });
@@ -229,14 +242,54 @@ describe('ukazka http handler', () => {
       expect(await repo().list()).toEqual([]);
     });
 
-    it('accepts a write from a local origin and answers with CORS headers', async () => {
-      const origin = 'http://localhost:5173';
+    it('refuses another local port: only the own origin is trusted', async () => {
+      for (const origin of [
+        'http://localhost:5173',
+        'http://127.0.0.1:9999',
+        'https://127.0.0.1',
+      ]) {
+        const reply = await post('/__ukazka/api/notes', validCreateInput(), { origin });
+        expect(reply.status).toBe(403);
+        expect(reply.headers['access-control-allow-origin']).toBeUndefined();
+      }
+      expect(await repo().list()).toEqual([]);
+    });
 
-      const reply = await post('/__ukazka/api/notes', validCreateInput(), { origin });
+    it('accepts a write from its own origin and answers with CORS headers', async () => {
+      const reply = await post('/__ukazka/api/notes', validCreateInput(), { origin: own() });
 
       expect(reply.status).toBe(201);
-      expect(reply.headers['access-control-allow-origin']).toBe(origin);
+      expect(reply.headers['access-control-allow-origin']).toBe(own());
       expect(reply.headers.vary).toContain('Origin');
+    });
+
+    it('takes the own origin from the Host header of the request', async () => {
+      const reply = await post('/__ukazka/api/notes', validCreateInput(), {
+        host: 'localhost:5173',
+        origin: 'http://localhost:5173',
+      });
+
+      expect(reply.status).toBe(201);
+    });
+
+    it('accepts an origin from allowedOrigins, and only that one', async () => {
+      await restart({ allowedOrigins: ['http://localhost:5173/', 'https://app.localhost:8443'] });
+
+      const listed = await post('/__ukazka/api/notes', validCreateInput(), {
+        origin: 'http://localhost:5173',
+      });
+      const second = await call('/__ukazka/api/notes', {
+        headers: { origin: 'https://app.localhost:8443' },
+      });
+      const other = await call('/__ukazka/api/notes', {
+        headers: { origin: 'http://localhost:5174' },
+      });
+
+      expect(listed.status).toBe(201);
+      expect(listed.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+      expect(second.status).toBe(200);
+      expect(other.status).toBe(403);
+      expect(other.headers['access-control-allow-origin']).toBeUndefined();
     });
 
     it('refuses a foreign origin on reads too, without CORS headers', async () => {
@@ -248,30 +301,89 @@ describe('ukazka http handler', () => {
       }
     });
 
-    it('still serves reads with a local origin or with no origin', async () => {
-      const variants: Array<Record<string, string>> = [{ origin: 'http://localhost:5173' }, {}];
+    it('still serves reads with its own origin or with no origin', async () => {
+      const variants: Array<Record<string, string>> = [{ origin: own() }, {}];
       for (const headers of variants) {
         expect((await call('/__ukazka/api/notes', { headers })).status).toBe(200);
       }
     });
 
-    it('answers a preflight from a local origin and refuses a foreign one', async () => {
-      const local = await call('/__ukazka/api/notes', {
+    it('answers a preflight from an allowed origin and refuses a foreign one', async () => {
+      await restart({ allowedOrigins: ['http://localhost:5173'] });
+      const allowed = await call('/__ukazka/api/notes', {
         method: 'OPTIONS',
-        headers: { origin: 'http://127.0.0.1:5173', 'access-control-request-method': 'POST' },
+        headers: { origin: 'http://localhost:5173', 'access-control-request-method': 'POST' },
       });
       const foreign = await call('/__ukazka/api/notes', {
         method: 'OPTIONS',
         headers: { origin: 'https://evil.example.com', 'access-control-request-method': 'POST' },
       });
 
-      expect(local.status).toBe(204);
-      expect(local.headers['access-control-allow-origin']).toBe('http://127.0.0.1:5173');
-      expect(local.headers['access-control-allow-methods']).toContain('POST');
-      expect(local.headers['access-control-allow-headers']?.toLowerCase()).toContain(
+      expect(allowed.status).toBe(204);
+      expect(allowed.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+      expect(allowed.headers['access-control-allow-methods']).toContain('POST');
+      expect(allowed.headers['access-control-allow-headers']?.toLowerCase()).toContain(
         'content-type',
       );
       expect(foreign.status).toBe(403);
+    });
+
+    it.each(['cross-site', 'same-site'])(
+      'refuses Sec-Fetch-Site %s without an allowed origin, even with no Origin header',
+      async (site) => {
+        const read = await call('/__ukazka/api/notes', { headers: { 'sec-fetch-site': site } });
+        const write = await post('/__ukazka/api/notes', validCreateInput(), {
+          'sec-fetch-site': site,
+        });
+
+        expect(read.status).toBe(403);
+        expect(write.status).toBe(403);
+        expect(await repo().list()).toEqual([]);
+      },
+    );
+
+    it.each(['same-origin', 'none'])('accepts Sec-Fetch-Site %s', async (site) => {
+      const reply = await call('/__ukazka/api/notes', { headers: { 'sec-fetch-site': site } });
+
+      expect(reply.status).toBe(200);
+    });
+
+    it('accepts a same-site request from an allowed origin', async () => {
+      await restart({ allowedOrigins: ['http://localhost:5173'] });
+
+      const reply = await post('/__ukazka/api/notes', validCreateInput(), {
+        origin: 'http://localhost:5173',
+        'sec-fetch-site': 'same-site',
+      });
+
+      expect(reply.status).toBe(201);
+    });
+
+    it.each([
+      ['text/plain', 'text/plain'],
+      ['a form', 'application/x-www-form-urlencoded'],
+      ['a missing type', undefined],
+    ])('answers a write with %s as 415 and stores nothing', async (_name, type) => {
+      const headers: Record<string, string> = type ? { 'content-type': type } : {};
+      const reply = await call('/__ukazka/api/notes', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(validCreateInput()),
+      });
+
+      expect(reply.status).toBe(415);
+      expect(reply.json().error.code).toBe('unsupported_media');
+      expect(await repo().list()).toEqual([]);
+    });
+
+    it('accepts application/json with parameters and any letter case', async () => {
+      const reply = await call('/__ukazka/api/notes', {
+        method: 'POST',
+        headers: { 'content-type': 'Application/JSON; charset=utf-8' },
+        body: JSON.stringify(validCreateInput()),
+      });
+
+      expect(reply.status).toBe(201);
     });
 
     it('answers 413 for a json body over the limit', async () => {

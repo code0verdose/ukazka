@@ -78,6 +78,15 @@ export function stringFlag(parsed: ParsedArgs, name: string): string | undefined
   return typeof value === 'string' ? value : undefined;
 }
 
+/** Every value of a repeatable string flag, in the order given. */
+export function stringListFlag(parsed: ParsedArgs, name: string): string[] {
+  const value = parsed.values[name];
+  if (typeof value === 'string') return [value];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
 export function boolFlag(parsed: ParsedArgs, name: string): boolean {
   return parsed.values[name] === true;
 }
