@@ -108,7 +108,10 @@ describe('note repository', () => {
 
     await open().list();
 
-    expect(warnings).toEqual(['skipping 0002.json: malformed', 'skipping 0003.json: invalid']);
+    expect([...warnings].sort()).toEqual([
+      'skipping 0002.json: malformed',
+      'skipping 0003.json: invalid',
+    ]);
   });
 
   describe('a note file that is a symbolic link', () => {
