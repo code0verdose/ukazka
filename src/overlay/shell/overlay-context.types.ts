@@ -52,9 +52,9 @@ export type LayerName = 'canvas' | 'highlight' | 'pins' | 'panels' | 'popovers' 
 export interface ToolbarButtonDef {
   id: string;
   label: string;
-  /** Label while the button is pressed, when it differs. */
-  pressedLabel?: string;
   icon: IconName;
+  /** Icon while the button is pressed, when it differs (the accessible name stays the same). */
+  pressedIcon?: IconName;
   /** Key shown in the tooltip, e.g. "X". */
   hint?: string;
   /** Ascending; the built-in buttons use 10, 20, ... 60. */
@@ -121,8 +121,11 @@ export interface OverlayContext {
   onEscape(handler: EscapeHandler, priority?: number): () => void;
   /** Count on the floating button and the notes button; the dot means something waits for review. */
   setBadge(count: number, hasReview: boolean): void;
-  /** Width reserved by a side panel; the toolbar and the breadcrumbs keep out of it. Pass 0 on close. */
-  setInset(side: 'left' | 'right', px: number): void;
+  /**
+   * Space reserved at a screen edge (a side panel, the breadcrumb strip); the floating toolbar and
+   * the breadcrumbs keep out of it. Pass 0 to release.
+   */
+  setInset(side: 'left' | 'right' | 'bottom', px: number): void;
   isOverlayNode(node: Node | null): boolean;
   /** `placePopover` against the current window size. */
   place(anchor: Box, size: Size, prefer?: readonly Side[], options?: PlaceOptions): Placement;

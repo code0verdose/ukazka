@@ -1,0 +1,31 @@
+import type { LayerName } from './overlay-context.types';
+
+/** Bottom to top. */
+export const LAYER_ORDER: readonly LayerName[] = [
+  'canvas',
+  'highlight',
+  'pins',
+  'panels',
+  'popovers',
+  'chrome',
+];
+
+export const DOCK_CORNER_STORAGE_KEY = 'ukazka:dock-corner';
+
+/** What the agent command line is called in the coding agent. */
+export const AGENT_COMMAND = '/ukazka';
+
+export const DEFAULT_ACCENT = '#3d7bff';
+export const DEFAULT_HOTKEY = 'Alt+U';
+
+/** Distance of the floating button from the screen edge. */
+export const DOCK_MARGIN = 16;
+
+/** Pointer movement before a press on the floating button turns into a drag. */
+export const DRAG_THRESHOLD = 4;
+
+/** Duration of the snap-to-corner move, ms. */
+export const SNAP_DURATION = 140;
+
+/** Marks that an overlay is already running on this window. */
+export const BOOT_FLAG = Symbol.for('ukazka.overlay.booted');
