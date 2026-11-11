@@ -421,6 +421,18 @@ describe('runCli', () => {
       expect(readFileSync(join(root, '.ukazka', '.gitignore'), 'utf8').trim()).toBe('*');
     });
 
+    it('exits with 1 and an explanation when a target is a symbolic link', async () => {
+      const outside = join(home, 'precious.txt');
+      writeFileSync(outside, 'do not touch');
+      symlinkSync(outside, join(root, 'AGENTS.md'));
+
+      const { code, err } = await run(['init', '--codex']);
+
+      expect(code).toBe(1);
+      expect(err).toMatch(/symbolic link/);
+      expect(readFileSync(outside, 'utf8')).toBe('do not touch');
+    });
+
     it('narrows with --claude and --codex', async () => {
       await run(['init', '--claude']);
       expect(existsSync(join(root, '.claude', 'skills', 'ukazka', 'SKILL.md'))).toBe(true);

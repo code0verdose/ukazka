@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { ensureStorage } from '../core/storage.util';
 import { SKILL_DESCRIPTION, SKILL_NAME, WORKFLOW_BODY } from './workflow.template';
@@ -73,6 +74,23 @@ function mergeSection(text: string, section: string): string {
   return `${text.replace(/\n*$/, '\n\n')}${section}\n`;
 }
 
+function linkError(path: string): Error {
+  return new Error(
+    `${path} is a symbolic link; ukazka init does not write through links. Replace it with a regular file or remove the link`,
+  );
+}
+
+/** Refuses a path (and the folder it sits in, when `folder` is set) that is a symbolic link. */
+async function assertNotLinked(path: string, folder?: string): Promise<void> {
+  for (const candidate of folder ? [folder, path] : [path]) {
+    const info = await lstat(candidate).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+      throw error;
+    });
+    if (info?.isSymbolicLink()) throw linkError(candidate);
+  }
+}
+
 async function readIfExists(path: string): Promise<string | null> {
   return readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null;
@@ -82,18 +100,31 @@ async function readIfExists(path: string): Promise<string | null> {
 
 /** Writes `content` unless the file already holds exactly it, and says what happened. */
 async function writeIfChanged(path: string, content: string): Promise<Outcome> {
+  await assertNotLinked(path);
   const current = await readIfExists(path);
   if (current === content) return 'unchanged';
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, content);
+  try {
+    // O_NOFOLLOW also covers a link put in place after the check above.
+    await writeFile(path, content, {
+      flag:
+        constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0),
+    });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ELOOP') throw linkError(path);
+    throw error;
+  }
   return current === null ? 'created' : 'replaced';
 }
 
 async function writeSkill(path: string, agent: Agent): Promise<Outcome> {
+  // The skill folder is ours alone, so a link there is as unwelcome as a link to the file.
+  await assertNotLinked(path, dirname(path));
   return writeIfChanged(path, renderSkill(agent));
 }
 
 async function writeAgentsSection(path: string): Promise<Outcome> {
+  await assertNotLinked(path);
   const current = (await readIfExists(path)) ?? '';
   const outcome = await writeIfChanged(path, mergeSection(current, renderSection()));
   // Merging a section into a file is an update of that file, not a replacement of it.

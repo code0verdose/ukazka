@@ -5,6 +5,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -187,6 +188,54 @@ describe('installAgentCommands', () => {
 
       expect(existsSync(join(home, '.claude'))).toBe(false);
       expect(existsSync(join(home, '.codex', 'skills', 'ukazka', 'SKILL.md'))).toBe(true);
+    });
+  });
+
+  describe('when a target is a symbolic link', () => {
+    let outside: string;
+
+    beforeEach(() => {
+      outside = join(home, 'precious.txt');
+      writeFileSync(outside, 'do not touch');
+    });
+
+    it('refuses to write the skill through a link and leaves the target alone', async () => {
+      const dir = join(root, '.claude', 'skills', 'ukazka');
+      mkdirSync(dir, { recursive: true });
+      symlinkSync(outside, join(dir, 'SKILL.md'));
+
+      await expect(install({ codex: false })).rejects.toThrow(/symbolic link/);
+
+      expect(read(outside)).toBe('do not touch');
+    });
+
+    it('refuses AGENTS.md that is a link, even a dangling one', async () => {
+      symlinkSync(join(home, 'not-there.txt'), join(root, 'AGENTS.md'));
+
+      await expect(install({ claude: false })).rejects.toThrow(/AGENTS\.md is a symbolic link/);
+
+      expect(existsSync(join(home, 'not-there.txt'))).toBe(false);
+    });
+
+    it('refuses a skill folder that is a link', async () => {
+      const elsewhere = join(home, 'elsewhere');
+      mkdirSync(elsewhere);
+      mkdirSync(join(root, '.claude', 'skills'), { recursive: true });
+      symlinkSync(elsewhere, join(root, '.claude', 'skills', 'ukazka'));
+
+      await expect(install({ codex: false })).rejects.toThrow(/symbolic link/);
+
+      expect(existsSync(join(elsewhere, 'SKILL.md'))).toBe(false);
+    });
+
+    it('refuses a global skill that is a link', async () => {
+      const dir = join(home, '.codex', 'skills', 'ukazka');
+      mkdirSync(dir, { recursive: true });
+      symlinkSync(outside, join(dir, 'SKILL.md'));
+
+      await expect(install({ global: true })).rejects.toThrow(/symbolic link/);
+
+      expect(read(outside)).toBe('do not touch');
     });
   });
 });
