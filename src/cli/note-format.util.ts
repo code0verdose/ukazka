@@ -7,6 +7,7 @@ import {
   type NoteStatus,
   sanitizeText,
 } from '../shared';
+import { isInsideRoot } from './inside-root.util';
 
 /** Width of a label column: the longest label, "ближайший код:", plus one space. */
 const LABEL_WIDTH = 15;
@@ -97,18 +98,23 @@ function describeMessage(message: Message): string {
 /**
  * Text form of a note for the agent. Empty fields are left out.
  * `attachmentPath` turns a stored file name into the absolute path to print.
+ * With `root`, a place in code is printed only if it also resolves to a spot inside the project.
  */
-export function formatNote(note: Note, attachmentPath: (file: string) => string): string {
+export function formatNote(
+  note: Note,
+  attachmentPath: (file: string) => string,
+  root?: string,
+): string {
   const { anchor } = note;
   const rows: string[] = [`#${note.id} [${line(note.status)}] ${line(note.page.path)}`];
 
   rows.push(field('замечание', note.thread[0]?.text ?? '', true));
   // Only places inside the project are printed; the agent opens whatever is printed here.
-  const own = anchor.source && isSafeSourcePath(anchor.source.file) ? anchor.source : undefined;
+  const printable = (file: string) =>
+    isSafeSourcePath(file) && (root === undefined || isInsideRoot(root, file));
+  const own = anchor.source && printable(anchor.source.file) ? anchor.source : undefined;
   const nearest =
-    anchor.sourceNearest && isSafeSourcePath(anchor.sourceNearest.file)
-      ? anchor.sourceNearest
-      : undefined;
+    anchor.sourceNearest && printable(anchor.sourceNearest.file) ? anchor.sourceNearest : undefined;
   if (own) rows.push(field('код', location(own)));
   else if (nearest) {
     rows.push(
@@ -135,9 +141,13 @@ export function formatNote(note: Note, attachmentPath: (file: string) => string)
 }
 
 /** Like `formatNote`, but a note that cannot be formatted becomes one line: it must not hide the rest. */
-export function formatNoteSafely(note: Note, attachmentPath: (file: string) => string): string {
+export function formatNoteSafely(
+  note: Note,
+  attachmentPath: (file: string) => string,
+  root?: string,
+): string {
   try {
-    return formatNote(note, attachmentPath);
+    return formatNote(note, attachmentPath, root);
   } catch {
     return `#${Number(note.id)} [${line(note.status)}] (запись повреждена, показать не удалось)`;
   }

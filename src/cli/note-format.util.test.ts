@@ -80,6 +80,31 @@ describe('formatNote', () => {
     expect(text).not.toContain('passwd');
   });
 
+  it.each([
+    'file:///etc/passwd',
+    ' /etc/passwd',
+    '~/.ssh/id_rsa',
+    '$HOME/x',
+    'http://evil/x',
+    '%2e%2e/x',
+  ])('does not print the location %j', (file) => {
+    const note = baseNote();
+    note.anchor.source = { file, line: 1, column: 1 };
+
+    const text = formatNote(note, abs, '/work/project');
+
+    expect(text).not.toMatch(/^ {2}код:/m);
+  });
+
+  it('prints a route-folder location when the project root is known', () => {
+    const note = baseNote();
+    note.anchor.source = { file: 'src/pages/[id]/(group)/@slot/page.tsx', line: 3, column: 2 };
+
+    const text = formatNote(note, abs, '/work/project');
+
+    expect(text).toMatch(/^ {2}код: +src\/pages\/\[id\]\/\(group\)\/@slot\/page\.tsx:3:2$/m);
+  });
+
   it('leaves out empty fields', () => {
     const note = baseNote();
     delete note.anchor.source;

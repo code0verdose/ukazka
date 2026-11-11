@@ -63,7 +63,9 @@ export const listCommand: CliCommandDefinition = {
       );
       return 0;
     }
-    const blocks = shown.map((note) => formatNoteSafely(note, (file) => attachments.pathOf(file)));
+    const blocks = shown.map((note) =>
+      formatNoteSafely(note, (file) => attachments.pathOf(file), root),
+    );
     context.stdout.write(`${blocks.join('\n\n')}\n\nСводка: ${summary}\n`);
     return 0;
   },
