@@ -3,7 +3,13 @@ import { join } from 'node:path';
 import { ATTACHMENT_FILE_PATTERN, ATTACHMENTS_DIR, type Attachment, type Note } from '../shared';
 import { writeFileAtomic } from './atomic-write.util';
 import type { DecodedImage } from './attachment-decode.util';
-import { ensureStorage, storagePath } from './storage.util';
+import {
+  ensureStorage,
+  readStorageFile,
+  StorageLinkError,
+  statStorageFile,
+  storagePath,
+} from './storage.util';
 
 export interface AttachmentRepository {
   /** Saves images as "<note id>-<n>.<ext>", numbering from `startIndex`. */
@@ -11,6 +17,11 @@ export interface AttachmentRepository {
   /** Deletes files by name; missing files are ignored. */
   remove(files: readonly string[]): Promise<void>;
   isValidName(file: string): boolean;
+  /**
+   * Bytes of a stored file, or null when it is missing or is not a regular file (a link to a
+   * foreign file is refused, with one warning per file name).
+   */
+  read(file: string): Promise<Buffer | null>;
   /** Absolute path of a generated file name. Throws for any other name. */
   pathOf(file: string): string;
 }
@@ -27,7 +38,11 @@ export function nextAttachmentIndex(note: Note): number {
   return max + 1;
 }
 
-export function createAttachmentRepository(root: string): AttachmentRepository {
+export function createAttachmentRepository(
+  root: string,
+  onWarning?: (message: string) => void,
+): AttachmentRepository {
+  const refused = new Set<string>();
   const dir = storagePath(root, ATTACHMENTS_DIR);
 
   const isValidName = (file: string) => ATTACHMENT_FILE_PATTERN.test(file);
@@ -35,6 +50,22 @@ export function createAttachmentRepository(root: string): AttachmentRepository {
     if (!isValidName(file)) throw new Error(`Invalid attachment name: ${file}`);
     return join(dir, file);
   };
+
+  async function read(file: string): Promise<Buffer | null> {
+    const path = pathOf(file);
+    try {
+      await statStorageFile(path);
+      return await readStorageFile(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      if (!(error instanceof StorageLinkError)) throw error;
+      if (!refused.has(file)) {
+        refused.add(file);
+        onWarning?.(`refusing ${file}: symlink`);
+      }
+      return null;
+    }
+  }
 
   async function remove(files: readonly string[]): Promise<void> {
     await Promise.all(
@@ -68,5 +99,5 @@ export function createAttachmentRepository(root: string): AttachmentRepository {
     return saved;
   }
 
-  return { save, remove, isValidName, pathOf };
+  return { save, remove, read, isValidName, pathOf };
 }

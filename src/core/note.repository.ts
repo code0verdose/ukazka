@@ -1,9 +1,16 @@
-import { mkdir, open, readdir, readFile, stat, unlink } from 'node:fs/promises';
+import { mkdir, open, readdir, unlink } from 'node:fs/promises';
 import { NOTES_DIR, type Note, NoteNotFoundError, SERVER_LIMITS, UkazkaError } from '../shared';
 import { writeFileAtomic } from './atomic-write.util';
 import { type FileLockOptions, withFileLock } from './note-lock.util';
 import { assertNoteShape } from './note-shape.util';
-import { assertStorageNotLinked, ensureStorage, storagePath } from './storage.util';
+import {
+  assertStorageNotLinked,
+  ensureStorage,
+  readStorageFile,
+  StorageLinkError,
+  statStorageFile,
+  storagePath,
+} from './storage.util';
 
 export interface NoteRepositoryOptions {
   root: string;
@@ -40,8 +47,21 @@ function fileName(id: number): string {
   return `${String(id).padStart(4, '0')}.json`;
 }
 
-function parseNote(text: string, expectedId: number): Note {
-  return assertNoteShape(JSON.parse(text), expectedId);
+/** Why a stored file was rejected, as one word: warnings must not quote what the file holds. */
+type Reason = 'malformed' | 'invalid';
+
+function parseNote(text: string, expectedId: number): Note | Reason {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return 'malformed';
+  }
+  try {
+    return assertNoteShape(json, expectedId);
+  } catch {
+    return 'invalid';
+  }
 }
 
 export function createNoteRepository(options: NoteRepositoryOptions): NoteRepository {
@@ -75,16 +95,21 @@ export function createNoteRepository(options: NoteRepositoryOptions): NoteReposi
     let text: string;
     let signature: string;
     try {
-      const info = await stat(path);
+      const info = await statStorageFile(path);
       signature = `${name}:${info.mtimeMs}:${info.size}:${info.ino}`;
       const cached = scanned.get(id);
       // A file changed within the clock granularity of the last scan could keep its signature.
       const settled = Date.now() - info.mtimeMs > TRUSTED_AFTER_MS;
       if (useCache && settled && cached?.signature === signature) return cached.note;
-      text = await readFile(path, 'utf8');
+      text = (await readStorageFile(path)).toString('utf8');
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         scanned.delete(id);
+        return null;
+      }
+      if (error instanceof StorageLinkError) {
+        scanned.delete(id);
+        reportOnce(`${name}:link`, `skipping ${name}: symlink`);
         return null;
       }
       throw error;
@@ -97,15 +122,16 @@ export function createNoteRepository(options: NoteRepositoryOptions): NoteReposi
   /** An empty file is a slot reserved by create(); a damaged one is reported once. */
   function parseStored(text: string, id: number, name: string, signature: string): Note | null {
     if (text.length === 0) return null;
-    try {
-      return parseNote(text, id);
-    } catch (error) {
-      if (!reported.has(signature)) {
-        reported.add(signature);
-        warn(`skipping ${name}: ${(error as Error).message}`);
-      }
-      return null;
-    }
+    const parsed = parseNote(text, id);
+    if (typeof parsed !== 'string') return parsed;
+    reportOnce(signature, `skipping ${name}: ${parsed}`);
+    return null;
+  }
+
+  function reportOnce(key: string, message: string): void {
+    if (reported.has(key)) return;
+    reported.add(key);
+    warn(message);
   }
 
   async function list(): Promise<Note[]> {

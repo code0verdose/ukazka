@@ -1,4 +1,13 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -16,6 +25,34 @@ describe('attachment repository', () => {
 
   afterEach(() => {
     rmSync(root, { recursive: true, force: true });
+  });
+
+  describe('read', () => {
+    it('returns the bytes of a stored file and null for a missing one', async () => {
+      const repo = createAttachmentRepository(root);
+      await repo.save(1, 1, images('png'));
+
+      expect((await repo.read('1-1.png'))?.length).toBe(32);
+      expect(await repo.read('1-2.png')).toBeNull();
+    });
+
+    it('refuses a link to a foreign file, once, by file name', async () => {
+      const warnings: string[] = [];
+      const repo = createAttachmentRepository(root, (message) => warnings.push(message));
+      const outside = join(root, 'outside.png');
+      writeFileSync(outside, 'foreign file');
+      mkdirSync(join(root, '.ukazka', 'attachments'), { recursive: true });
+      symlinkSync(outside, join(root, '.ukazka', 'attachments', '1-1.png'));
+
+      expect(await repo.read('1-1.png')).toBeNull();
+      expect(await repo.read('1-1.png')).toBeNull();
+
+      expect(warnings).toEqual(['refusing 1-1.png: symlink']);
+    });
+
+    it('refuses a name outside the generated pattern', async () => {
+      await expect(createAttachmentRepository(root).read('../x.png')).rejects.toThrow(/Invalid/);
+    });
   });
 
   const images = (...kinds: Array<'png' | 'jpeg' | 'gif'>) =>

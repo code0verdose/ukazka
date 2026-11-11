@@ -69,7 +69,7 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
   const overlayFile = options.overlayFile ?? defaultOverlayFile();
   const warn = (message: string) => process.stderr.write(`ukazka: ${message}\n`);
   const notes = createNoteRepository({ root, onWarning: warn });
-  const attachments = createAttachmentRepository(root);
+  const attachments = createAttachmentRepository(root, warn);
   const events = createNoteEventsService({ root, onWarning: warn });
   const streams = new Set<ServerResponse>();
   // Leftovers of writes that crashed in an earlier run; failing to clean up is not worth a stop.
@@ -221,12 +221,8 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
     }
     if (!attachments.isValidName(name)) return notFound();
     await assertStorageNotLinked(root);
-    let bytes: Buffer;
-    try {
-      bytes = await readFile(attachments.pathOf(name));
-    } catch {
-      return notFound();
-    }
+    const bytes = await attachments.read(name).catch(() => null);
+    if (bytes === null) return notFound();
     res.statusCode = 200;
     res.setHeader(
       'Content-Type',

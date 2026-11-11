@@ -1,4 +1,5 @@
-import { lstat, mkdir, writeFile } from 'node:fs/promises';
+import { constants, type Stats } from 'node:fs';
+import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ATTACHMENTS_DIR, NOTES_DIR, STORAGE_DIR, UkazkaError } from '../shared';
 
@@ -40,4 +41,36 @@ export async function ensureStorage(root: string): Promise<void> {
   await writeFile(storagePath(root, '.gitignore'), '*\n', { flag: 'wx' }).catch((error) => {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   });
+}
+
+/** A file of the storage is a link or something other than a regular file. */
+export class StorageLinkError extends Error {
+  constructor(path: string) {
+    super(`${path} is not a regular file`);
+    this.name = 'StorageLinkError';
+  }
+}
+
+/**
+ * Stats a file of the storage without following links. Throws StorageLinkError for a link, a
+ * folder or any other non-regular file; a missing file fails with the usual ENOENT.
+ */
+export async function statStorageFile(path: string): Promise<Stats> {
+  const info = await lstat(path);
+  if (!info.isFile()) throw new StorageLinkError(path);
+  return info;
+}
+
+/**
+ * Reads a file of the storage, refusing to follow a link at the last step (O_NOFOLLOW), so a
+ * file swapped for a link after `statStorageFile` is still not followed. Check with
+ * `statStorageFile` first: opening a pipe would wait for a writer.
+ */
+export async function readStorageFile(path: string): Promise<Buffer> {
+  try {
+    return await readFile(path, { flag: constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ELOOP') throw new StorageLinkError(path);
+    throw error;
+  }
 }

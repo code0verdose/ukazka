@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -694,6 +695,33 @@ describe('ukazka http handler', () => {
 
       expect(await reply).toBe(408);
       req.destroy();
+    });
+  });
+
+  describe('attachment that is a symbolic link', () => {
+    it('answers 404 and does not serve the foreign file', async () => {
+      const outside = join(root, 'outside.png');
+      writeFileSync(outside, imageBytes('png'));
+      mkdirSync(join(root, '.ukazka', 'attachments'), { recursive: true });
+      symlinkSync(outside, join(root, '.ukazka', 'attachments', '1-1.png'));
+      const written: string[] = [];
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+        written.push(String(chunk));
+        return true;
+      });
+
+      let first: Reply;
+      let second: Reply;
+      try {
+        first = await call('/__ukazka/api/attachments/1-1.png');
+        second = await call('/__ukazka/api/attachments/1-1.png');
+      } finally {
+        stderr.mockRestore();
+      }
+
+      expect(first.status).toBe(404);
+      expect(second.status).toBe(404);
+      expect(written.filter((line) => line.includes('1-1.png'))).toHaveLength(1);
     });
   });
 

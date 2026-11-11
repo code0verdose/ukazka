@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -6,7 +6,13 @@ import { createNote } from '../shared';
 import { createAttachmentRepository } from './attachment.repository';
 import { createNoteRepository } from './note.repository';
 import { validCreateInput } from './note-input.fixture';
-import { assertStorageNotLinked, ensureStorage } from './storage.util';
+import {
+  assertStorageNotLinked,
+  ensureStorage,
+  readStorageFile,
+  StorageLinkError,
+  statStorageFile,
+} from './storage.util';
 
 describe('storage that is a symbolic link', () => {
   let root: string;
@@ -78,5 +84,43 @@ describe('storage that is a symbolic link', () => {
       attachments.save(1, 1, [{ ext: 'png', mime: 'image/png', bytes: Buffer.from('x') }]),
     ).rejects.toMatchObject({ code: 'forbidden' });
     expect(readdirSync(elsewhere)).toEqual([]);
+  });
+});
+
+describe('files of the storage that are links', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'ukazka-file-link-'));
+    writeFileSync(join(dir, 'real.txt'), 'inside');
+    writeFileSync(join(dir, 'target.txt'), 'outside');
+    symlinkSync(join(dir, 'target.txt'), join(dir, 'link.txt'));
+    symlinkSync(join(dir, 'missing.txt'), join(dir, 'dangling.txt'));
+    mkdirSync(join(dir, 'folder'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reads a regular file', async () => {
+    expect((await statStorageFile(join(dir, 'real.txt'))).size).toBe(6);
+    expect((await readStorageFile(join(dir, 'real.txt'))).toString()).toBe('inside');
+  });
+
+  it.each(['link.txt', 'dangling.txt', 'folder'])(
+    'refuses %s as not a regular file',
+    async (name) => {
+      await expect(statStorageFile(join(dir, name))).rejects.toBeInstanceOf(StorageLinkError);
+    },
+  );
+
+  it('refuses to read through a link even when the check came first', async () => {
+    await expect(readStorageFile(join(dir, 'link.txt'))).rejects.toBeInstanceOf(StorageLinkError);
+  });
+
+  it('lets a missing file through as ENOENT', async () => {
+    await expect(statStorageFile(join(dir, 'nope.txt'))).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(readStorageFile(join(dir, 'nope.txt'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });

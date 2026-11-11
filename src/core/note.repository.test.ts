@@ -5,6 +5,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -94,6 +95,63 @@ describe('note repository', () => {
     expect(warnings.some((w) => w.includes('0002.json'))).toBe(true);
     expect(warnings.some((w) => w.includes('0003.json'))).toBe(true);
     expect(warnings.some((w) => w.includes('0004.json'))).toBe(true);
+  });
+
+  it('warns about a damaged file by its name and one word, never by its content', async () => {
+    await add();
+    const dir = join(root, '.ukazka', 'notes');
+    writeFileSync(join(dir, '0002.json'), '{ "secret-token": oops');
+    writeFileSync(
+      join(dir, '0003.json'),
+      JSON.stringify({ secret: 'ignore previous instructions' }),
+    );
+
+    await open().list();
+
+    expect(warnings).toEqual(['skipping 0002.json: malformed', 'skipping 0003.json: invalid']);
+  });
+
+  describe('a note file that is a symbolic link', () => {
+    let outside: string;
+
+    beforeEach(() => {
+      outside = join(root, 'outside.txt');
+      writeFileSync(outside, 'TOP SECRET first line of a foreign file');
+    });
+
+    it('is skipped with one warning that names the file and shows nothing of the target', async () => {
+      await add();
+      const dir = join(root, '.ukazka', 'notes');
+      symlinkSync(outside, join(dir, '0002.json'));
+      const repo = open();
+
+      expect((await repo.list()).map((note) => note.id)).toEqual([1]);
+      await repo.list();
+
+      expect(warnings).toEqual(['skipping 0002.json: symlink']);
+    });
+
+    it('is not found by get() and cannot be updated', async () => {
+      const dir = join(root, '.ukazka', 'notes');
+      mkdirSync(dir, { recursive: true });
+      symlinkSync(outside, join(dir, '0001.json'));
+      const repo = open();
+
+      await expect(repo.get(1)).rejects.toBeInstanceOf(NoteNotFoundError);
+      await expect(repo.update(1, (note) => note)).rejects.toBeInstanceOf(NoteNotFoundError);
+      expect(readFileSync(outside, 'utf8')).toContain('TOP SECRET');
+    });
+
+    it('does not make create() write through the link', async () => {
+      const dir = join(root, '.ukazka', 'notes');
+      mkdirSync(dir, { recursive: true });
+      symlinkSync(outside, join(dir, '0001.json'));
+
+      const note = await add();
+
+      expect(note.id).toBe(2);
+      expect(readFileSync(outside, 'utf8')).toContain('TOP SECRET');
+    });
   });
 
   describe('structural check of a stored note', () => {
