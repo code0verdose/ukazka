@@ -1,18 +1,15 @@
-import { componentChain } from '../anchor';
+import { componentChain, displayComponent } from '../anchor';
 
-/** Library components arrive as `@scope/pkg/Name`; only the name is worth showing. */
-export function shortComponentName(name: string): string {
-  return name.slice(name.lastIndexOf('/') + 1);
-}
-
-/** Name of the component rooted at the element, that is, its parent belongs to another component. */
+/**
+ * Name of the component rooted at the element, that is, its parent shows a different component.
+ * Names are the same ones the inspector shows.
+ */
 export function componentLabel(
   element: Element,
   chainOf: (el: Element) => string[] = componentChain,
 ): string | null {
-  const name = chainOf(element)[0];
+  const name = displayComponent(chainOf(element));
   if (!name) return null;
   const parent = element.parentElement;
-  if (parent && chainOf(parent)[0] === name) return null;
-  return shortComponentName(name);
+  return parent && displayComponent(chainOf(parent)) === name ? null : name;
 }

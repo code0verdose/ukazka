@@ -1,4 +1,5 @@
 import type { Anchor } from '../../shared';
+import { displayComponent } from '../anchor';
 
 export interface AnchorSummary {
   /** Component name, or the label of the element when no component is known. */
@@ -10,7 +11,7 @@ export interface AnchorSummary {
 export function anchorSummary(anchor: Anchor): AnchorSummary {
   const source = anchor.source ?? anchor.sourceNearest;
   return {
-    name: anchor.components?.[0] ?? anchor.path.at(-1) ?? anchor.tag,
+    name: displayComponent(anchor.components ?? []) ?? anchor.path.at(-1) ?? anchor.tag,
     place: source ? `${source.file}:${source.line}` : null,
   };
 }

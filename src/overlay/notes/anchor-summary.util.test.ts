@@ -30,4 +30,9 @@ describe('anchorSummary', () => {
   it('has no place without a source, and uses the tag without a path', () => {
     expect(anchorSummary({ ...base, path: [] })).toEqual({ name: 'div', place: null });
   });
+
+  it('names a library component the same way the inspector does', () => {
+    const anchor = { ...base, components: ['@mantine/core/Box', '@mantine/core/Button', 'Hero'] };
+    expect(anchorSummary(anchor).name).toBe('Button');
+  });
 });

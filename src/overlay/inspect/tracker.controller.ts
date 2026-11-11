@@ -1,7 +1,6 @@
-import { componentChain, elementLabel } from '../anchor';
+import { componentChain, displayComponent, elementLabel } from '../anchor';
 import type { Box, OverlayContext, Size } from '../shell/overlay-context.types';
 import { type BoxMetrics, readBoxMetrics, sameBox, toBox } from './box-metrics.util';
-import { displayComponent } from './component-name.util';
 import type { ChipContent, HighlightView } from './highlight.view';
 import { INSPECT_STRINGS } from './inspect.strings.constant';
 
