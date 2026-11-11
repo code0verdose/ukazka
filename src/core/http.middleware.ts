@@ -45,6 +45,11 @@ function isInsidePrefix(url: string | undefined): boolean {
   return path === API_PREFIX || path.startsWith(`${API_PREFIX}/`);
 }
 
+/** The stack when there is one: a bare message does not say where an unexpected failure came from. */
+function describeFailure(error: unknown): string {
+  return error instanceof Error ? (error.stack ?? String(error)) : String(error);
+}
+
 function notFound(): never {
   throw new UkazkaError('not_found', 'No such route');
 }
@@ -268,7 +273,9 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
         res.end();
         return;
       }
-      dispatch(req, res).catch((error: unknown) => sendError(res, error, (e) => warn(String(e))));
+      dispatch(req, res).catch((error: unknown) =>
+        sendError(res, error, (e) => warn(describeFailure(e))),
+      );
     },
     async close() {
       closed = true;

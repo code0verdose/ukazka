@@ -534,6 +534,34 @@ describe('ukazka http handler', () => {
     );
   });
 
+  describe('unexpected errors', () => {
+    it('answers a generic 500 and writes the stack to the warning output', async () => {
+      const written: string[] = [];
+      const stderr = vi.spyOn(process.stderr, 'write').mockImplementation((chunk) => {
+        written.push(String(chunk));
+        return true;
+      });
+      // The first clock read of a create request is our own code, so the error has a stack.
+      const clock = vi.spyOn(Date.prototype, 'toISOString').mockImplementationOnce(() => {
+        throw new Error('clock exploded');
+      });
+
+      let reply: Reply;
+      try {
+        reply = await post('/__ukazka/api/notes', validCreateInput());
+      } finally {
+        clock.mockRestore();
+        stderr.mockRestore();
+      }
+
+      expect(reply.status).toBe(500);
+      expect(reply.json().error).toEqual({ code: 'internal', message: 'Internal error' });
+      const warning = written.join('');
+      expect(warning).toContain('clock exploded');
+      expect(warning).toMatch(/\n\s+at .*http\.middleware/);
+    });
+  });
+
   describe('overlay bundle', () => {
     it('serves the bundle without caching', async () => {
       const reply = await call('/__ukazka/overlay.js');
