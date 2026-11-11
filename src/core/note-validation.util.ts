@@ -2,6 +2,7 @@ import {
   type Anchor,
   type AttachmentUpload,
   type CreateNoteInput,
+  hasControlChars,
   LIMITS,
   NoteValidationError,
   type PageRef,
@@ -43,6 +44,18 @@ function asString(value: unknown, path: string, max: number): string {
   return value;
 }
 
+/** A value that is printed on one line: control characters, line breaks and bidi marks are refused. */
+function asLine(value: unknown, path: string, max: number): string {
+  const text = asString(value, path, max);
+  if (hasControlChars(text)) fail(`${path} must not contain control characters or line breaks`);
+  return text;
+}
+
+function optLine(o: Obj, key: string, path: string, max: number): string | undefined {
+  const value = o[key];
+  return isAbsent(value) ? undefined : asLine(value, `${path}.${key}`, max);
+}
+
 function optString(o: Obj, key: string, path: string, max: number): string | undefined {
   const value = o[key];
   return isAbsent(value) ? undefined : asString(value, `${path}.${key}`, max);
@@ -55,10 +68,17 @@ function asNumber(value: unknown, path: string, min: number, max: number, int = 
   return value;
 }
 
-function asStringList(value: unknown, path: string, maxItems: number, maxItem: number): string[] {
+function asStringList(
+  value: unknown,
+  path: string,
+  maxItems: number,
+  maxItem: number,
+  single = false,
+): string[] {
   if (!Array.isArray(value)) fail(`${path} must be an array`);
   if (value.length > maxItems) fail(`${path} has more than ${maxItems} items`);
-  return value.map((item, index) => asString(item, `${path}[${index}]`, maxItem));
+  const read = single ? asLine : asString;
+  return value.map((item, index) => read(item, `${path}[${index}]`, maxItem));
 }
 
 function asStringRecord(
@@ -102,10 +122,10 @@ function parseRect(value: unknown, path: string): Rect {
 function parsePage(value: unknown): PageRef {
   const o = asObject(value, 'page');
   const page: PageRef = {
-    url: asString(o.url, 'page.url', MAX_URL),
-    path: asString(o.path, 'page.path', MAX_URL),
+    url: asLine(o.url, 'page.url', MAX_URL),
+    path: asLine(o.path, 'page.path', MAX_URL),
   };
-  const title = optString(o, 'title', 'page', MAX_LABEL);
+  const title = optLine(o, 'title', 'page', MAX_LABEL);
   if (title !== undefined) page.title = title;
   return page;
 }
@@ -122,12 +142,12 @@ function parseViewport(value: unknown): Viewport {
 function parseAnchor(value: unknown): Anchor {
   const o = asObject(value, 'anchor');
   const anchor: Anchor = {
-    selector: asString(o.selector, 'anchor.selector', MAX_URL),
-    path: asStringList(o.path, 'anchor.path', MAX_LIST, MAX_TOKEN),
-    tag: asString(o.tag, 'anchor.tag', MAX_TOKEN),
+    selector: asLine(o.selector, 'anchor.selector', MAX_URL),
+    path: asStringList(o.path, 'anchor.path', MAX_LIST, MAX_TOKEN, true),
+    tag: asLine(o.tag, 'anchor.tag', MAX_TOKEN),
     rect: parseRect(o.rect, 'anchor.rect'),
   };
-  const id = optString(o, 'id', 'anchor', MAX_TOKEN);
+  const id = optLine(o, 'id', 'anchor', MAX_TOKEN);
   if (id !== undefined) anchor.id = id;
   const role = optString(o, 'role', 'anchor', MAX_TOKEN);
   if (role !== undefined) anchor.role = role;
@@ -138,9 +158,9 @@ function parseAnchor(value: unknown): Anchor {
     anchor.text = asString(o.text, 'anchor.text', 100_000).slice(0, LIMITS.anchorTextChars);
   }
   if (!isAbsent(o.classes))
-    anchor.classes = asStringList(o.classes, 'anchor.classes', MAX_LIST, MAX_TOKEN);
+    anchor.classes = asStringList(o.classes, 'anchor.classes', MAX_LIST, MAX_TOKEN, true);
   if (!isAbsent(o.components)) {
-    anchor.components = asStringList(o.components, 'anchor.components', MAX_LIST, MAX_TOKEN);
+    anchor.components = asStringList(o.components, 'anchor.components', MAX_LIST, MAX_TOKEN, true);
   }
   if (!isAbsent(o.attrs)) {
     anchor.attrs = asStringRecord(o.attrs, 'anchor.attrs', MAX_ATTRS, MAX_TOKEN, MAX_URL);

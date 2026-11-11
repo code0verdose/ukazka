@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIMITS, UkazkaError } from '../shared';
+import { type CreateNoteInput, LIMITS, UkazkaError } from '../shared';
 import { validCreateInput } from './note-input.fixture';
 import { parseCreateNoteInput, parseUserAction } from './note-validation.util';
 
@@ -80,6 +80,87 @@ describe('parseCreateNoteInput', () => {
     for (const input of [longSelector, longPath, manyStyles, longValue, longPage]) {
       expect(codeOf(() => parseCreateNoteInput(input))).toBe('bad_request');
     }
+  });
+
+  describe('single-line fields', () => {
+    const BAD_VALUES = ['a\nb', 'a\rb', 'a\u001b[31mb', 'a‮b', 'a b', 'a\u0085b'];
+    const setters: Array<[string, (input: CreateNoteInput, value: string) => void]> = [
+      [
+        'page.path',
+        (i, v) => {
+          i.page.path = v;
+        },
+      ],
+      [
+        'page.url',
+        (i, v) => {
+          i.page.url = v;
+        },
+      ],
+      [
+        'page.title',
+        (i, v) => {
+          i.page.title = v;
+        },
+      ],
+      [
+        'anchor.selector',
+        (i, v) => {
+          i.anchor.selector = v;
+        },
+      ],
+      [
+        'anchor.tag',
+        (i, v) => {
+          i.anchor.tag = v;
+        },
+      ],
+      [
+        'anchor.id',
+        (i, v) => {
+          i.anchor.id = v;
+        },
+      ],
+      [
+        'anchor.classes',
+        (i, v) => {
+          i.anchor.classes = ['ok', v];
+        },
+      ],
+      [
+        'anchor.path',
+        (i, v) => {
+          i.anchor.path = ['main', v];
+        },
+      ],
+      [
+        'anchor.components',
+        (i, v) => {
+          i.anchor.components = [v];
+        },
+      ],
+    ];
+
+    it.each(setters)('rejects control characters in %s with bad_request', (_name, set) => {
+      for (const bad of BAD_VALUES) {
+        const input = validCreateInput();
+        set(input, bad);
+        expect(codeOf(() => parseCreateNoteInput(input))).toBe('bad_request');
+      }
+    });
+
+    it('still accepts the same fields with ordinary text, spaces and non-latin letters', () => {
+      const input = validCreateInput();
+      input.page.title = 'Тарифы — Pro 🎉';
+      input.anchor.path = ['main', 'div.card:nth-of-type(2)'];
+      expect(codeOf(() => parseCreateNoteInput(input))).toBeUndefined();
+    });
+
+    it('leaves message text and element text free to span lines', () => {
+      const input = validCreateInput({ text: 'one\ntwo' });
+      input.anchor.text = 'a\nb';
+      expect(codeOf(() => parseCreateNoteInput(input))).toBeUndefined();
+    });
   });
 
   it('rejects non-string items in string lists and records', () => {
