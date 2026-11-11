@@ -1,7 +1,7 @@
 ---
 id: STORY-002-04
 epic: EPIC-002
-status: backlog        # backlog|ready|in-progress|review|done
+status: review        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: M
@@ -20,11 +20,11 @@ estimate: M
 
 ## Задачи
 
-- [ ] Тесты первыми: `source`, `sourceNearest` с числом шагов, `sourceIndex`, обрезка `text` до 160 знаков.
-- [ ] Реализовать `src/overlay/anchor/anchor.util.ts`; экспорты `src/overlay/anchor/index.ts` сохранить без изменения сигнатур.
-- [ ] Читать цепочку компонентов из `__reactFiber$…` на DOM-узле.
-- [ ] Строить `selector` и тестом проверять, что он уникален в документе.
-- [ ] Снимать ключевые вычисленные стили: display, position, размеры, отступы, gap, шрифт, цвета, скругление.
+- [x] Тесты первыми: `source`, `sourceNearest` с числом шагов, `sourceIndex`, обрезка `text` до 160 знаков.
+- [x] Реализовать `src/overlay/anchor/anchor.util.ts`; экспорты `src/overlay/anchor/index.ts` сохранить без изменения сигнатур.
+- [x] Читать цепочку компонентов из `__reactFiber$…` на DOM-узле.
+- [x] Строить `selector` и тестом проверять, что он уникален в документе.
+- [x] Снимать ключевые вычисленные стили: display, position, размеры, отступы, gap, шрифт, цвета, скругление.
 
 ## Definition of Done
 
@@ -38,3 +38,7 @@ estimate: M
 
 - Эпик: [EPIC-002](../epic.md)
 - Документация: [Архитектура, разделы 3 «Модель данных» и 7 «Привязка к исходникам»](../../../docs/architecture/overview.md), [Оверлей: поведение и вид, раздел 10](../../../docs/architecture/overlay-ux.md), [ADR-0002](../../../docs/architecture/adr/0002-source-location-attribute.md)
+
+## Расхождения
+
+- Текст истории устарел: путь `src/overlay/anchor/anchor.util.ts` в Задачах. Реализация лежит в `src/overlay/anchor/anchor-builder.util.ts`, экспорт в `src/overlay/anchor/index.ts`.

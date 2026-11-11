@@ -1,7 +1,7 @@
 ---
 id: STORY-001-04
 epic: EPIC-001
-status: backlog        # backlog|ready|in-progress|review|done
+status: review        # backlog|ready|in-progress|review|done
 blocked: false
 priority: should
 estimate: S
@@ -20,10 +20,10 @@ estimate: S
 
 ## Задачи
 
-- [ ] Тесты первыми: сервер слушает только `127.0.0.1`, порт по умолчанию `4747`, флаг `--port`.
-- [ ] Реализовать `src/core/standalone.server.ts` поверх того же обработчика, что у плагина Vite.
+- [x] Тесты первыми: сервер слушает только `127.0.0.1`, порт по умолчанию `4747`, флаг `--port`.
+- [x] Реализовать `src/core/standalone.server.ts` поверх того же обработчика, что у плагина Vite.
 - [ ] Тест: набор маршрутов совпадает с плагином, контракт не расходится.
-- [ ] Отдавать `overlay.js` по `GET /__ukazka/overlay.js`.
+- [x] Отдавать `overlay.js` по `GET /__ukazka/overlay.js`.
 - [ ] Тест: отказы по `Host` и `Origin` такие же, как в STORY-001-02.
 
 ## Definition of Done

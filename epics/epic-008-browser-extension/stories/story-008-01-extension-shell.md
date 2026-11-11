@@ -38,3 +38,7 @@ estimate: L
 
 - Эпик: [EPIC-008](../epic.md)
 - Документация: [ADR-0004](../../../docs/architecture/adr/0004-browser-extension.md), [Архитектура, раздел 8 «Транспорты»](../../../docs/architecture/overview.md), [PRD, раздел «Скоуп»](../../../docs/product/prd.md)
+
+## Расхождения
+
+- Не начато: манифеста расширения, service worker и моста `NotesTransport` нет. В `src/overlay/transport/notes-transport.types.ts` есть только тип `kind: 'http' | 'bridge'`.

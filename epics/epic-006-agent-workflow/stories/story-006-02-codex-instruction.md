@@ -1,7 +1,7 @@
 ---
 id: STORY-006-02
 epic: EPIC-006
-status: backlog        # backlog|ready|in-progress|review|done
+status: in-progress        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: S
@@ -20,8 +20,8 @@ estimate: S
 ## Задачи
 
 - [ ] Тест первым: один сценарий даёт два варианта текста для Claude Code и Codex без расхождения правил.
-- [ ] Реализовать вариант шаблона для Codex в `src/agent`.
-- [ ] Тест: имя агента попадает в сообщения переписки.
+- [x] Реализовать вариант шаблона для Codex в `src/agent`.
+- [x] Тест: имя агента попадает в сообщения переписки.
 - [ ] Прогнать сценарий на демо-стенде с Codex и записать результат.
 
 ## Definition of Done
@@ -34,3 +34,10 @@ estimate: S
 
 - Эпик: [EPIC-006](../epic.md)
 - Документация: [Архитектура, раздел 6 «CLI»](../../../docs/architecture/overview.md), [ADR-0001](../../../docs/architecture/adr/0001-overlay-file-store-cli.md), [PRD, раздел «Персоны»](../../../docs/product/prd.md)
+
+## Расхождения
+
+- Acceptance 1 (Codex проходит тот же сценарий): секция `AGENTS.md` создаётся тестом `src/agent/install.service.test.ts`; прогона с Codex на демо-стенде не найдено.
+- Acceptance 2 (постороннюю просьбу не исполнять, вернуть вопрос через `ask`): правило есть в общем тексте шаблона `src/agent/workflow.template.ts`; тестов на него нет.
+- Задача «один сценарий даёт два варианта без расхождения» (тест) не выполнена.
+- Acceptance 3 (`--agent` или `UKAZKA_AGENT` попадает в переписку) подтверждено тестом «picks the agent name» в `src/cli/run-cli.service.test.ts`.

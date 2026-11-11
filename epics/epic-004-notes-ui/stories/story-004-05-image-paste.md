@@ -1,7 +1,7 @@
 ---
 id: STORY-004-05
 epic: EPIC-004
-status: backlog        # backlog|ready|in-progress|review|done
+status: review        # backlog|ready|in-progress|review|done
 blocked: false
 priority: should
 estimate: S
@@ -20,11 +20,11 @@ estimate: S
 
 ## Задачи
 
-- [ ] Тесты первыми: лимит 8 МБ, лимит 4 вложения на сообщение, определение типа по сигнатуре (PNG, JPEG, WebP, GIF).
-- [ ] Обработать событие вставки в поле комментария: миниатюра и кнопка удаления.
-- [ ] Передавать вложение в JSON как base64.
-- [ ] Сохранять файл на сервере под сгенерированным именем.
-- [ ] Раздавать через `GET /api/attachments/:file` по шаблону имени с `X-Content-Type-Options: nosniff`.
+- [x] Тесты первыми: лимит 8 МБ, лимит 4 вложения на сообщение, определение типа по сигнатуре (PNG, JPEG, WebP, GIF).
+- [x] Обработать событие вставки в поле комментария: миниатюра и кнопка удаления.
+- [x] Передавать вложение в JSON как base64.
+- [x] Сохранять файл на сервере под сгенерированным именем.
+- [x] Раздавать через `GET /api/attachments/:file` по шаблону имени с `X-Content-Type-Options: nosniff`.
 
 ## Definition of Done
 

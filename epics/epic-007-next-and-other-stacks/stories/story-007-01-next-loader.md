@@ -36,3 +36,7 @@ estimate: L
 
 - Эпик: [EPIC-007](../epic.md)
 - Документация: [Архитектура, разделы 1 и 7](../../../docs/architecture/overview.md), [ADR-0002](../../../docs/architecture/adr/0002-source-location-attribute.md)
+
+## Расхождения
+
+- Не начато: загрузчика для Next.js в `src/` нет, `src/vite` подключает только Vite. Пункты Acceptance не подтверждены.

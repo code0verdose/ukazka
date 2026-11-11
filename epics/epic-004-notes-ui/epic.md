@@ -1,7 +1,7 @@
 ---
 id: EPIC-004
 title: Замечания: комментарий, пины, проверка, история
-status: backlog
+status: review
 blocked: false
 milestone: M1
 owner: solo
@@ -32,8 +32,8 @@ created: 2026-11-11
 
 ## Истории
 
-- [ ] [STORY-004-01 — Комментарий к выбранному элементу](stories/story-004-01-compose-note.md)
-- [ ] [STORY-004-02 — Пины на странице со статусами](stories/story-004-02-pins.md)
-- [ ] [STORY-004-03 — Проверка правки: принять или вернуть](stories/story-004-03-review-flow.md)
-- [ ] [STORY-004-04 — Панель замечаний и история](stories/story-004-04-notes-panel-history.md)
-- [ ] [STORY-004-05 — Картинка-референс из буфера](stories/story-004-05-image-paste.md)
+- [x] [STORY-004-01 — Комментарий к выбранному элементу](stories/story-004-01-compose-note.md)
+- [x] [STORY-004-02 — Пины на странице со статусами](stories/story-004-02-pins.md)
+- [x] [STORY-004-03 — Проверка правки: принять или вернуть](stories/story-004-03-review-flow.md)
+- [x] [STORY-004-04 — Панель замечаний и история](stories/story-004-04-notes-panel-history.md)
+- [x] [STORY-004-05 — Картинка-референс из буфера](stories/story-004-05-image-paste.md)

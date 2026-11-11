@@ -1,7 +1,7 @@
 ---
 id: EPIC-002
 title: Инспектор: выбор элемента и подсветка
-status: backlog
+status: review
 blocked: false
 milestone: M1
 owner: solo
@@ -33,7 +33,7 @@ created: 2026-11-11
 
 ## Истории
 
-- [ ] [STORY-002-01 — Кнопка-поплавок и режим отладки](stories/story-002-01-toggle-and-toolbar.md)
-- [ ] [STORY-002-02 — Плавная подсветка элемента под курсором](stories/story-002-02-hover-highlight.md)
-- [ ] [STORY-002-03 — Навигация по вложенности: крошки и клавиши](stories/story-002-03-depth-navigation.md)
-- [ ] [STORY-002-04 — Якорь элемента для агента](stories/story-002-04-anchor-capture.md)
+- [x] [STORY-002-01 — Кнопка-поплавок и режим отладки](stories/story-002-01-toggle-and-toolbar.md)
+- [x] [STORY-002-02 — Плавная подсветка элемента под курсором](stories/story-002-02-hover-highlight.md)
+- [x] [STORY-002-03 — Навигация по вложенности: крошки и клавиши](stories/story-002-03-depth-navigation.md)
+- [x] [STORY-002-04 — Якорь элемента для агента](stories/story-002-04-anchor-capture.md)

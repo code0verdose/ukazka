@@ -1,7 +1,7 @@
 ---
 id: STORY-005-02
 epic: EPIC-005
-status: backlog        # backlog|ready|in-progress|review|done
+status: in-progress        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: M
@@ -19,9 +19,9 @@ estimate: M
 
 ## Задачи
 
-- [ ] Тест первым: плагин активен только в режиме `serve`, на `build` не применяется.
-- [ ] Реализовать `src/vite/ukazka.plugin.ts`: преобразование через `transform` и подключение оверлея.
-- [ ] Встроить обработчик `/__ukazka` в dev-сервер.
+- [x] Тест первым: плагин активен только в режиме `serve`, на `build` не применяется.
+- [x] Реализовать `src/vite/ukazka.plugin.ts`: преобразование через `transform` и подключение оверлея.
+- [x] Встроить обработчик `/__ukazka` в dev-сервер.
 - [ ] Проверить хуки преобразования на Vite 5 и Vite 8 (Rolldown).
 - [ ] Проверить продакшен-сборку демо-стенда поиском по `dist`: ни атрибута, ни оверлея.
 
@@ -35,3 +35,8 @@ estimate: M
 
 - Эпик: [EPIC-005](../epic.md)
 - Документация: [PRD, раздел «Нефункциональные требования»](../../../docs/product/prd.md), [Архитектура, разделы 1 и 10](../../../docs/architecture/overview.md), [ADR-0002](../../../docs/architecture/adr/0002-source-location-attribute.md)
+
+## Расхождения
+
+- Acceptance 1 (dev-сервер Vite 5 или Vite 8, оверлей подключён, health отвечает): подтверждено модульными тестами плагина на моках хуков (`src/vite/ukazka.plugin.test.ts`). Живого запуска на Vite 5 и Vite 8 не найдено; задача «проверить хуки на Vite 5 и Vite 8» не выполнена.
+- Acceptance 2 (сборка без `data-uk-src` и оверлея): плагин работает только при `apply: 'serve'` (`src/vite/ukazka.plugin.ts`), тест «runs on the dev server only». Проверки `dist` поиском не найдено.

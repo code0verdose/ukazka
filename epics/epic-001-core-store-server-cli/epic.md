@@ -1,7 +1,7 @@
 ---
 id: EPIC-001
 title: Ядро: хранилище, сервер и CLI
-status: backlog
+status: review
 blocked: false
 milestone: M1
 owner: solo
@@ -31,7 +31,7 @@ created: 2026-11-11
 
 ## Истории
 
-- [ ] [STORY-001-01 — Хранилище замечаний в папке проекта](stories/story-001-01-note-store.md)
-- [ ] [STORY-001-02 — API замечаний и живые обновления](stories/story-001-02-http-api-and-events.md)
-- [ ] [STORY-001-03 — CLI для агента: очередь, взять, отчитаться, спросить](stories/story-001-03-cli-for-agent.md)
-- [ ] [STORY-001-04 — Отдельный сервер ukazka serve](stories/story-001-04-standalone-server.md)
+- [x] [STORY-001-01 — Хранилище замечаний в папке проекта](stories/story-001-01-note-store.md)
+- [x] [STORY-001-02 — API замечаний и живые обновления](stories/story-001-02-http-api-and-events.md)
+- [x] [STORY-001-03 — CLI для агента: очередь, взять, отчитаться, спросить](stories/story-001-03-cli-for-agent.md)
+- [x] [STORY-001-04 — Отдельный сервер ukazka serve](stories/story-001-04-standalone-server.md)

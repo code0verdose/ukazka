@@ -1,7 +1,7 @@
 ---
 id: EPIC-005
 title: Привязка к исходникам и подключение к Vite
-status: backlog
+status: in-progress
 blocked: false
 milestone: M1
 owner: solo
@@ -31,6 +31,6 @@ created: 2026-11-11
 
 ## Истории
 
-- [ ] [STORY-005-01 — Место в коде для каждого JSX-элемента](stories/story-005-01-jsx-source-attribute.md)
+- [x] [STORY-005-01 — Место в коде для каждого JSX-элемента](stories/story-005-01-jsx-source-attribute.md)
 - [ ] [STORY-005-02 — Плагин Vite: только в dev](stories/story-005-02-vite-plugin.md)
 - [ ] [STORY-005-03 — Демо-стенд для проверки](stories/story-005-03-demo-playground.md)

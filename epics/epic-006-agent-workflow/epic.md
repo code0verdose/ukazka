@@ -1,7 +1,7 @@
 ---
 id: EPIC-006
 title: Команда для Claude и Codex
-status: backlog
+status: in-progress
 blocked: false
 milestone: M1
 owner: solo
@@ -34,4 +34,4 @@ created: 2026-11-11
 
 - [ ] [STORY-006-01 — Команда /ukazka для Claude Code](stories/story-006-01-claude-command.md)
 - [ ] [STORY-006-02 — Инструкция для Codex](stories/story-006-02-codex-instruction.md)
-- [ ] [STORY-006-03 — ukazka init: установка в проект](stories/story-006-03-init-command.md)
+- [x] [STORY-006-03 — ukazka init: установка в проект](stories/story-006-03-init-command.md)

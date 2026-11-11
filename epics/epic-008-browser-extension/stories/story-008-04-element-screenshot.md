@@ -37,3 +37,7 @@ estimate: S
 
 - Эпик: [EPIC-008](../epic.md)
 - Документация: [ADR-0004, пункт 5](../../../docs/architecture/adr/0004-browser-extension.md), [Архитектура, разделы 3 «Модель данных» и 8 «Транспорты»](../../../docs/architecture/overview.md)
+
+## Расхождения
+
+- Не начато: снимка через `captureVisibleTab` нет.

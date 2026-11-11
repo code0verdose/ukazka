@@ -1,7 +1,7 @@
 ---
 id: STORY-001-01
 epic: EPIC-001
-status: backlog        # backlog|ready|in-progress|review|done
+status: review        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: M
@@ -20,11 +20,11 @@ estimate: M
 
 ## Задачи
 
-- [ ] Тесты первыми: id начинается с 1, следующий id после максимального, коллизия `wx` даёт повтор со следующим номером.
-- [ ] Реализовать `src/core/note.repository.ts`: чтение и запись `notes/<id>.json`.
-- [ ] Реализовать атомарную запись: временный файл рядом и `rename`.
-- [ ] Тест и реализация: битый или чужой файл пропускается с предупреждением.
-- [ ] Создавать `.ukazka/` с `.gitignore` (`*`) и папками `notes/`, `attachments/`.
+- [x] Тесты первыми: id начинается с 1, следующий id после максимального, коллизия `wx` даёт повтор со следующим номером.
+- [x] Реализовать `src/core/note.repository.ts`: чтение и запись `notes/<id>.json`.
+- [x] Реализовать атомарную запись: временный файл рядом и `rename`.
+- [x] Тест и реализация: битый или чужой файл пропускается с предупреждением.
+- [x] Создавать `.ukazka/` с `.gitignore` (`*`) и папками `notes/`, `attachments/`.
 
 ## Definition of Done
 

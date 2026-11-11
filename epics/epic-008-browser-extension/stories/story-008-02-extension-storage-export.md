@@ -36,3 +36,7 @@ estimate: M
 
 - Эпик: [EPIC-008](../epic.md)
 - Документация: [ADR-0004, пункт 4](../../../docs/architecture/adr/0004-browser-extension.md), [Архитектура, раздел 6 «CLI»](../../../docs/architecture/overview.md)
+
+## Расхождения
+
+- Не начато: хранилища расширения и команды `ukazka import` в `src/cli` нет.

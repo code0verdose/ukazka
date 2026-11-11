@@ -1,7 +1,7 @@
 ---
 id: STORY-005-03
 epic: EPIC-005
-status: backlog        # backlog|ready|in-progress|review|done
+status: in-progress        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: S
@@ -19,9 +19,9 @@ estimate: S
 
 ## Задачи
 
-- [ ] Создать `examples/vite-react` на Vite и React 19 с списком, `map` и карточками.
-- [ ] Добавить скрипт `pnpm demo` в `package.json`.
-- [ ] Подключить плагин в конфиге стенда одной строкой.
+- [x] Создать `examples/vite-react` на Vite и React 19 с списком, `map` и карточками.
+- [x] Добавить скрипт `pnpm demo` в `package.json`.
+- [x] Подключить плагин в конфиге стенда одной строкой.
 - [ ] Описать шаги ручной проверки в `docs/`.
 - [ ] Прогнать ручную проверку и записать результат в отчёт по истории.
 
@@ -35,3 +35,9 @@ estimate: S
 
 - Эпик: [EPIC-005](../epic.md)
 - Документация: [Архитектура, разделы 2 «Модули» и 11 «Тесты»](../../../docs/architecture/overview.md), [PRD](../../../docs/product/prd.md)
+
+## Расхождения
+
+- Acceptance 1 (`pnpm demo` поднимает стенд): скрипт `demo` есть в корневом `package.json`, стенд `examples/vite-react` с плагином в `vite.config.ts`. Запуска не записано.
+- Acceptance 2 и 3 (замечание со стенда попадает в `.ukazka/notes/`, `ukazka list` показывает файл и строку из `examples/vite-react`): ручного прогона не найдено.
+- Задача «описать шаги ручной проверки в `docs/`» не выполнена: в `docs/` шагов нет.

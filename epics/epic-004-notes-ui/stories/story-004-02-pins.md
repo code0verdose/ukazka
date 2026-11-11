@@ -1,7 +1,7 @@
 ---
 id: STORY-004-02
 epic: EPIC-004
-status: backlog        # backlog|ready|in-progress|review|done
+status: review        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: M
@@ -21,11 +21,11 @@ estimate: M
 
 ## Задачи
 
-- [ ] Тесты первыми: соответствие статуса и вида пина, пины только для статусов `open`, `in_progress`, `question`, `review`.
-- [ ] Реализовать пины в Shadow DOM с пересчётом при прокрутке и сдвиге вёрстки.
-- [ ] Подписаться через `NotesTransport.subscribe` и обновлять вид без перезагрузки.
-- [ ] Вращающееся кольцо отключать при `prefers-reduced-motion`.
-- [ ] Показывать «элемент не найден», если поиск по якорю не сработал.
+- [x] Тесты первыми: соответствие статуса и вида пина, пины только для статусов `open`, `in_progress`, `question`, `review`.
+- [x] Реализовать пины в Shadow DOM с пересчётом при прокрутке и сдвиге вёрстки.
+- [x] Подписаться через `NotesTransport.subscribe` и обновлять вид без перезагрузки.
+- [x] Вращающееся кольцо отключать при `prefers-reduced-motion`.
+- [x] Показывать «элемент не найден», если поиск по якорю не сработал.
 
 ## Definition of Done
 
@@ -39,3 +39,7 @@ estimate: M
 
 - Эпик: [EPIC-004](../epic.md)
 - Документация: [Оверлей: поведение и вид, раздел 10 «Замечания»](../../../docs/architecture/overlay-ux.md), [Архитектура, раздел 8 «Транспорты»](../../../docs/architecture/overview.md)
+
+## Расхождения
+
+- Текст истории устарел: кружок пина 22px (Acceptance). В коде и в `docs/architecture/overlay-ux.md` — 30px (`SIZES.pin` в `src/overlay/shell/metrics.constant.ts`).

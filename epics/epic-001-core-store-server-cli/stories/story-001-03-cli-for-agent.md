@@ -1,7 +1,7 @@
 ---
 id: STORY-001-03
 epic: EPIC-001
-status: backlog        # backlog|ready|in-progress|review|done
+status: review        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: M
@@ -21,12 +21,12 @@ estimate: M
 
 ## Задачи
 
-- [ ] Тесты первыми: вывод `list` (очередь, строка-сводка, `--status`, `--all`, `--json`).
-- [ ] Тесты переходов для `start`, `resolve`, `ask` и кодов выхода `0`, `1`, `2`.
-- [ ] Реализовать `src/cli/cli.ts` и команды `*.command.ts`.
-- [ ] Команда `show` печатает пути вложений абсолютными.
-- [ ] Поиск корня проекта и флаги `--root`, `--agent` (или `UKAZKA_AGENT`).
-- [ ] Тест параллельной записи сервера и CLI: ни одно замечание не теряется.
+- [x] Тесты первыми: вывод `list` (очередь, строка-сводка, `--status`, `--all`, `--json`).
+- [x] Тесты переходов для `start`, `resolve`, `ask` и кодов выхода `0`, `1`, `2`.
+- [x] Реализовать `src/cli/cli.ts` и команды `*.command.ts`.
+- [x] Команда `show` печатает пути вложений абсолютными.
+- [x] Поиск корня проекта и флаги `--root`, `--agent` (или `UKAZKA_AGENT`).
+- [x] Тест параллельной записи сервера и CLI: ни одно замечание не теряется.
 
 ## Definition of Done
 

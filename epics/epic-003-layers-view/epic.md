@@ -1,7 +1,7 @@
 ---
 id: EPIC-003
 title: Слои: рентген страницы и дерево
-status: backlog
+status: review
 blocked: false
 milestone: M1
 owner: solo
@@ -31,5 +31,5 @@ created: 2026-11-11
 
 ## Истории
 
-- [ ] [STORY-003-01 — Рентген: контуры всех блоков](stories/story-003-01-xray.md)
-- [ ] [STORY-003-02 — Дерево слоёв, связанное со страницей](stories/story-003-02-layers-tree.md)
+- [x] [STORY-003-01 — Рентген: контуры всех блоков](stories/story-003-01-xray.md)
+- [x] [STORY-003-02 — Дерево слоёв, связанное со страницей](stories/story-003-02-layers-tree.md)

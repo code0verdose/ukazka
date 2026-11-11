@@ -1,7 +1,7 @@
 ---
 id: EPIC-007
 title: Next.js, Astro и установка в живые проекты
-status: backlog
+status: in-progress
 blocked: false
 milestone: M2
 owner: solo

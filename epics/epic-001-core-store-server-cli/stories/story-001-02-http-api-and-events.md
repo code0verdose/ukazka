@@ -1,7 +1,7 @@
 ---
 id: STORY-001-02
 epic: EPIC-001
-status: backlog        # backlog|ready|in-progress|review|done
+status: review        # backlog|ready|in-progress|review|done
 blocked: false
 priority: must
 estimate: M
@@ -21,12 +21,12 @@ estimate: M
 
 ## Задачи
 
-- [ ] Тесты первыми: `GET /api/health`, `GET /api/notes`, `POST /api/notes`, `POST /api/notes/:id/actions`.
-- [ ] Реализовать проверки `Host` и `Origin` в `src/core/http.middleware.ts`.
-- [ ] Реализовать лимиты тела, вложений и текста сообщения.
-- [ ] Реализовать `GET /api/events` (SSE): событие `note`, комментарий-пульс раз в 25 секунд.
-- [ ] Следить за `.ukazka/notes/` через `fs.watch` с повторным обходом папки как страховкой.
-- [ ] Тест: `start`, `resolve`, `ask` по HTTP не принимаются; `409` при недопустимом переходе.
+- [x] Тесты первыми: `GET /api/health`, `GET /api/notes`, `POST /api/notes`, `POST /api/notes/:id/actions`.
+- [x] Реализовать проверки `Host` и `Origin` в `src/core/http.middleware.ts`.
+- [x] Реализовать лимиты тела, вложений и текста сообщения.
+- [x] Реализовать `GET /api/events` (SSE): событие `note`, комментарий-пульс раз в 25 секунд.
+- [x] Следить за `.ukazka/notes/` через `fs.watch` с повторным обходом папки как страховкой.
+- [x] Тест: `start`, `resolve`, `ask` по HTTP не принимаются; `409` при недопустимом переходе.
 
 ## Definition of Done
 
