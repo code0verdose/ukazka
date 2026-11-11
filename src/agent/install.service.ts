@@ -7,7 +7,7 @@ export const AGENTS_SECTION_START = '<!-- ukazka:start -->';
 export const AGENTS_SECTION_END = '<!-- ukazka:end -->';
 
 const CODEX_AGENT_LINE =
-  'Перед командами `ukazka` выставь имя агента: `UKAZKA_AGENT=codex` (например, `UKAZKA_AGENT=codex npx ukazka list`).';
+  'Перед командами `ukazka` выставь имя агента: `UKAZKA_AGENT=codex` (например, `UKAZKA_AGENT=codex npx --no ukazka list`).';
 
 export interface InstallOptions {
   /** Project root: gets the project-level files and the storage directory. */
