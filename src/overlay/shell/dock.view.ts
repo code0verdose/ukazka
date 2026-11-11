@@ -3,7 +3,8 @@ import { attachDrag } from './dock-drag.controller';
 import { type Corner, readCorner, writeCorner } from './dock-position.util';
 import { h } from './dom.util';
 import { formatHotkey } from './hotkey.util';
-import { createIcon, type IconName } from './icons.util';
+import { createIcon, type IconName, TOOL_ICON } from './icons.util';
+import { SIZES } from './metrics.constant';
 import type { ContextBundle } from './overlay-context.service';
 import type { OverlayState, Side, ToolbarButtonDef } from './overlay-context.types';
 import { AGENT_COMMAND } from './shell.constant';
@@ -45,21 +46,23 @@ export function mountDock(bundle: ContextBundle): void {
   ctx.addStyles(DOCK_CSS);
 
   const fabBadge = createBadge();
-  const fabIcon = h('span', { class: 'fab-icon' }, [createIcon('cursor')]);
+  const fabIcon = h('span', { class: 'fab-icon' }, [
+    createIcon('cursor', { ...TOOL_ICON, size: SIZES.fabIcon }),
+  ]);
   const fab = h('button', { class: 'fab', type: 'button', 'aria-keyshortcuts': toggleHint }, [
     fabIcon,
     fabBadge.badge,
     fabBadge.dot,
   ]);
 
-  const grip = h('div', { class: 'grip', 'aria-hidden': 'true' }, [createIcon('grip')]);
+  const grip = h('div', { class: 'grip', 'aria-hidden': 'true' }, [createIcon('grip', TOOL_ICON)]);
   const buttons = h('div', { class: 'buttons' });
-  const copyIcon = h('span', {}, [createIcon('copy')]);
+  const copyIcon = h('span', {}, [createIcon('copy', TOOL_ICON)]);
   const copy = h('button', { class: 'uk-iconbtn', type: 'button', 'data-id': 'copy' }, [copyIcon]);
   const close = h(
     'button',
     { class: 'uk-iconbtn', type: 'button', 'data-id': 'close', 'aria-keyshortcuts': toggleHint },
-    [createIcon('close')],
+    [createIcon('close', TOOL_ICON)],
   );
   const bar = h('div', { class: 'bar', role: 'group', hidden: '' }, [
     grip,
@@ -122,7 +125,7 @@ export function mountDock(bundle: ContextBundle): void {
   function renderButtons(): void {
     const defs = [...ctx.toolbar.list()].sort((a, b) => a.order - b.order);
     entries = defs.map((def) => {
-      const iconSlot = h('span', {}, [createIcon(def.icon)]);
+      const iconSlot = h('span', {}, [createIcon(def.icon, TOOL_ICON)]);
       const badge = def.id === 'notes' ? createBadge() : null;
       const button = h('button', { class: 'uk-iconbtn', type: 'button', 'data-id': def.id }, [
         iconSlot,
@@ -145,7 +148,7 @@ export function mountDock(bundle: ContextBundle): void {
   }
 
   function setIcon(slot: HTMLElement, name: IconName): void {
-    slot.replaceChildren(createIcon(name));
+    slot.replaceChildren(createIcon(name, TOOL_ICON));
   }
 
   function paint(state: Readonly<OverlayState>): void {

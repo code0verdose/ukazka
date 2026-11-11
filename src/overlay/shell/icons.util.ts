@@ -1,6 +1,8 @@
+import { SIZES } from './metrics.constant';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-/** 16px grid, 1.5px stroke. Each icon is a list of path data strings. */
+/** 16px grid. Each icon is a list of path data strings. */
 const ICON_PATHS = {
   cursor: ['M3.5 2.5 12.5 6 8.2 7.6 6.6 12z'],
   xray: [
@@ -22,14 +24,33 @@ const ICON_PATHS = {
 
 export type IconName = keyof typeof ICON_PATHS;
 
-export function createIcon(name: IconName): SVGSVGElement {
+export interface IconOptions {
+  /** Rendered size, px. */
+  size?: number;
+  stroke?: number;
+}
+
+/** The icon at the size of the text it sits next to. */
+const INLINE: Required<IconOptions> = {
+  size: SIZES.inlineIcon,
+  stroke: SIZES.inlineIconStroke,
+};
+
+/** The icon of a toolbar button. */
+export const TOOL_ICON: Required<IconOptions> = {
+  size: SIZES.toolIcon,
+  stroke: SIZES.toolIconStroke,
+};
+
+export function createIcon(name: IconName, options: IconOptions = {}): SVGSVGElement {
+  const { size, stroke } = { ...INLINE, ...options };
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('width', '16');
-  svg.setAttribute('height', '16');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
   svg.setAttribute('fill', 'none');
   svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.5');
+  svg.setAttribute('stroke-width', String(stroke));
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
   svg.setAttribute('aria-hidden', 'true');
@@ -37,6 +58,8 @@ export function createIcon(name: IconName): SVGSVGElement {
   for (const d of ICON_PATHS[name]) {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', d);
+    // The stroke width is in screen px, whatever the size of the icon.
+    path.setAttribute('vector-effect', 'non-scaling-stroke');
     svg.append(path);
   }
   return svg;
