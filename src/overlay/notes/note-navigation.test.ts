@@ -8,7 +8,7 @@ import {
   PENDING_NOTE_KEY,
 } from './note-navigation.controller';
 import { createNotesStore, type NotesStore } from './notes.store';
-import { fakeTransport, makeNote, tick } from './notes.test-helpers';
+import { fakeTransport, makeNote, modeSource, tick } from './notes.test-helpers';
 
 let bundle: ReturnType<typeof createOverlayContext>;
 let notes: NotesStore;
@@ -20,7 +20,7 @@ let deps: NavigationDeps & { navigate: Mock<(url: string) => void> };
 function build(initial = [makeNote(1, 'open', '/'), makeNote(2, 'review', '/pricing')]) {
   const transport = fakeTransport(initial);
   bundle = createOverlayContext({ transport });
-  notes = createNotesStore(transport);
+  notes = createNotesStore(transport, modeSource());
   anchors = createAnchorIndex();
   thread = { open: vi.fn<(id: number) => void>() };
   const navigation = createNoteNavigation(bundle.ctx, notes, anchors, thread, deps);
@@ -152,7 +152,7 @@ describe('after the page loaded', () => {
       throw new Error('down');
     };
     bundle = createOverlayContext({ transport });
-    notes = createNotesStore(transport);
+    notes = createNotesStore(transport, modeSource());
     anchors = createAnchorIndex();
     thread = { open: vi.fn<(id: number) => void>() };
     createNoteNavigation(bundle.ctx, notes, anchors, thread, deps);

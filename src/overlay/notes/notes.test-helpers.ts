@@ -1,7 +1,9 @@
 import type { Note, NoteEvent, NoteStatus } from '../../shared';
 import { setupInspect } from '../inspect';
 import { attachKeyboard } from '../shell/keyboard.controller';
+import { createStore } from '../shell/overlay.store';
 import { createOverlayContext } from '../shell/overlay-context.service';
+import type { OverlayMode } from '../shell/overlay-context.types';
 import type { NotesTransport } from '../transport';
 import { setupNotes } from './index';
 import { LOCATION_POLL_MS } from './location-watch.util';
@@ -106,4 +108,15 @@ export function press(code: string, target: EventTarget = window, init: Keyboard
   });
   target.dispatchEvent(event);
   return event;
+}
+
+/** A mode source the test switches by hand. */
+export function modeSource(mode: OverlayMode = 'inspect') {
+  return createStore<{ mode: OverlayMode }>({ mode });
+}
+
+/** Makes `document.visibilityState` report what the test wants and tells the page about it. */
+export function setVisibility(state: 'visible' | 'hidden'): void {
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+  document.dispatchEvent(new Event('visibilitychange'));
 }

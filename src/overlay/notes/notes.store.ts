@@ -3,6 +3,7 @@ import { createStore } from '../shell/overlay.store';
 import type { Store } from '../shell/overlay-context.types';
 import type { NotesTransport } from '../transport';
 import { watchLocation } from './location-watch.util';
+import type { ModeSource } from './mode-source.types';
 import { isNetworkError } from './notes-error.util';
 
 export type LoadPhase = 'loading' | 'ready' | 'error';
@@ -33,10 +34,12 @@ function sorted(notes: Iterable<Note>): Note[] {
 }
 
 /**
- * Notes as the overlay knows them: loaded once, kept current by the live subscription, refreshed
- * when the tab returns, and aware of the page address.
+ * Notes as the overlay knows them: loaded once, refreshed when the tab returns, kept current by the
+ * live subscription and aware of the page address. The subscription (one open connection) and the
+ * address watcher exist only while the mode is on; the subscription also only while the tab is
+ * visible. With the mode off the list is read with plain requests, enough for the count on the button.
  */
-export function createNotesStore(transport: NotesTransport): NotesStore {
+export function createNotesStore(transport: NotesTransport, mode: ModeSource): NotesStore {
   const store = createStore<NotesState>({
     notes: [],
     phase: 'loading',
@@ -105,18 +108,54 @@ export function createNotesStore(transport: NotesTransport): NotesStore {
     }
   }
 
-  const stopLive = transport.subscribe(onEvent);
+  const modeOn = () => mode.get().mode !== 'off';
+  const tabVisible = () => document.visibilityState === 'visible';
+
+  let stopLive: (() => void) | null = null;
+  let stopLocation: (() => void) | null = null;
+
+  function syncLive(): void {
+    const wanted = modeOn() && tabVisible();
+    if (wanted && !stopLive) stopLive = transport.subscribe(onEvent);
+    else if (!wanted && stopLive) {
+      stopLive();
+      stopLive = null;
+    }
+  }
 
   const syncPath = () => store.set({ path: location.pathname });
-  const stopLocation = watchLocation(syncPath);
+
+  function syncLocation(): void {
+    if (modeOn() && !stopLocation) {
+      stopLocation = watchLocation(syncPath);
+      // The address may have changed while nobody was watching.
+      syncPath();
+    } else if (!modeOn() && stopLocation) {
+      stopLocation();
+      stopLocation = null;
+    }
+  }
+
+  const stopMode = mode.subscribe((state, prev) => {
+    if (destroyed || state.mode === prev.mode) return;
+    const switched = (state.mode === 'off') !== (prev.mode === 'off');
+    if (!switched) return;
+    syncLive();
+    syncLocation();
+    // The server sends its current state on connect; one list covers a hidden tab and the gap.
+    if (state.mode !== 'off' && tabVisible()) void reload();
+  });
 
   const onVisible = () => {
-    if (document.visibilityState === 'visible') void reload();
+    syncLive();
+    if (tabVisible()) void reload();
   };
   const onOnline = () => void reload();
   document.addEventListener('visibilitychange', onVisible);
   window.addEventListener('online', onOnline);
 
+  syncLive();
+  syncLocation();
   void reload();
 
   return {
@@ -128,8 +167,11 @@ export function createNotesStore(transport: NotesTransport): NotesStore {
     },
     destroy() {
       destroyed = true;
-      stopLive();
-      stopLocation();
+      stopLive?.();
+      stopLive = null;
+      stopLocation?.();
+      stopLocation = null;
+      stopMode();
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', onOnline);
     },
