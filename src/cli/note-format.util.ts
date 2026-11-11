@@ -4,11 +4,19 @@ import {
   type Message,
   type Note,
   type NoteStatus,
+  sanitizeText,
 } from '../shared';
 
 /** Width of a label column: the longest label, "ближайший код:", plus one space. */
 const LABEL_WIDTH = 15;
 const INDENT = '  ';
+/** Starts every line of a message after its header, so message text cannot pose as a header. */
+const MESSAGE_CONTINUATION = '│ ';
+
+/** A single-line value from a note: no control characters, no line breaks. */
+const line = (value: unknown): string => sanitizeText(String(value));
+/** A multi-line value from a note: line feeds stay, nothing else unsafe does. */
+const lines = (value: unknown): string => sanitizeText(String(value), { multiline: true });
 const CONTINUATION = ' '.repeat(INDENT.length + LABEL_WIDTH);
 
 /** All statuses in lifecycle order. */
@@ -40,8 +48,9 @@ export function formatSummary(notes: readonly Note[]): string {
     .join(', ');
 }
 
-function field(label: string, value: string): string {
-  const [first = '', ...rest] = value.split('\n');
+/** `multiline` marks the one kind of value that may span lines; all others are cleaned to one line. */
+function field(label: string, value: string, multiline = false): string {
+  const [first = '', ...rest] = (multiline ? lines(value) : line(value)).split('\n');
   return [
     `${INDENT}${`${label}:`.padEnd(LABEL_WIDTH)}${first}`,
     ...rest.map((line) => `${CONTINUATION}${line}`),
@@ -62,23 +71,24 @@ function time(iso: string): string {
 function describeElement(note: Note): string {
   const { anchor } = note;
   const attrs = [
-    anchor.id ? ` id="${anchor.id}"` : '',
-    anchor.classes?.length ? ` class="${anchor.classes.join(' ')}"` : '',
+    anchor.id ? ` id="${line(anchor.id)}"` : '',
+    anchor.classes?.length ? ` class="${anchor.classes.map(line).join(' ')}"` : '',
   ].join('');
   const size = `${Math.round(anchor.rect.width)}×${Math.round(anchor.rect.height)}`;
-  const text = anchor.text?.replace(/\s+/g, ' ').trim();
-  return `<${anchor.tag}${attrs}> ${size}${text ? `, текст «${text}»` : ''}`;
+  const text = anchor.text ? line(anchor.text.replace(/\s+/g, ' ').trim()) : '';
+  return `<${line(anchor.tag)}${attrs}> ${size}${text ? `, текст «${text}»` : ''}`;
 }
 
 function describeMessage(message: Message): string {
-  const author = message.author === 'agent' ? (message.agent ?? 'agent') : 'user';
-  const kind = message.kind === 'comment' ? '' : ` ${message.kind}`;
+  const author = line(message.author === 'agent' ? (message.agent ?? 'agent') : 'user');
+  const kind = message.kind === 'comment' ? '' : ` ${line(message.kind)}`;
   const text = message.text || EMPTY_MESSAGE_TEXT[message.kind] || '';
-  const [first = '', ...rest] = text.split('\n');
+  const [first = '', ...rest] = lines(text).split('\n');
   const head = `${INDENT}${INDENT}[${author}${kind} ${time(message.at)}] ${first}`;
-  const body = rest.map((line) => `${INDENT}${INDENT}${INDENT}${line}`);
+  const prefix = `${INDENT}${INDENT}${INDENT}${MESSAGE_CONTINUATION}`;
+  const body = rest.map((row) => `${prefix}${row}`);
   const files = message.files?.length
-    ? [`${INDENT}${INDENT}${INDENT}файлы: ${message.files.join(', ')}`]
+    ? [`${prefix}файлы: ${message.files.map(line).join(', ')}`]
     : [];
   return [head, ...body, ...files].join('\n');
 }
@@ -89,9 +99,9 @@ function describeMessage(message: Message): string {
  */
 export function formatNote(note: Note, attachmentPath: (file: string) => string): string {
   const { anchor } = note;
-  const rows: string[] = [`#${note.id} [${note.status}] ${note.page.path}`];
+  const rows: string[] = [`#${note.id} [${line(note.status)}] ${line(note.page.path)}`];
 
-  rows.push(field('замечание', note.thread[0]?.text ?? ''));
+  rows.push(field('замечание', note.thread[0]?.text ?? '', true));
   if (anchor.source) rows.push(field('код', location(anchor.source)));
   else if (anchor.sourceNearest) {
     rows.push(

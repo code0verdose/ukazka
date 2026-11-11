@@ -3,6 +3,7 @@ import {
   createAttachmentRepository,
 } from '../core/attachment.repository';
 import { createNoteRepository, type NoteRepository } from '../core/note.repository';
+import { sanitizeText } from '../shared';
 import { type ParsedArgs, resolveRoot, stringFlag } from './cli-args.util';
 import type { CliContext } from './cli-context.types';
 
@@ -19,7 +20,8 @@ export function openStore(parsed: ParsedArgs, context: CliContext): CliStore {
     root,
     notes: createNoteRepository({
       root,
-      onWarning: (message) => context.stderr.write(`ukazka: ${message}\n`),
+      // Warnings may quote file content, which is not trusted.
+      onWarning: (message) => context.stderr.write(`ukazka: ${sanitizeText(message)}\n`),
     }),
     attachments: createAttachmentRepository(root),
   };

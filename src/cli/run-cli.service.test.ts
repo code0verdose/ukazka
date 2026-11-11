@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -121,6 +129,29 @@ describe('runCli', () => {
       expect(code).toBe(0);
       expect(out).toContain('Очередь пуста');
       expect(out).toContain('review 1');
+    });
+
+    it('cannot be tricked by a page path into drawing a second note', async () => {
+      await repo().create((id) => {
+        const input = validCreateInput();
+        input.page = { ...input.page, path: '/x\n#99 [open] /fake\u001b[2J' };
+        return createNote(id, input, { at: AT });
+      });
+
+      const { out } = await run(['list']);
+
+      expect(out.split('\n').filter((row) => row.startsWith('#'))).toHaveLength(1);
+      expect(out).not.toContain('\u001b');
+    });
+
+    it('does not pass control characters from a damaged file into the warning', async () => {
+      mkdirSync(join(root, '.ukazka', 'notes'), { recursive: true });
+      writeFileSync(join(root, '.ukazka', 'notes', '0001.json'), '{"a": \u001b[2J nope');
+
+      const { err } = await run(['list']);
+
+      expect(err).toContain('skipping 0001.json');
+      expect(err).not.toContain('\u001b');
     });
 
     it('says so when there are no notes at all', async () => {
