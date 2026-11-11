@@ -220,6 +220,60 @@ describe('ukazka plugin: dev server', () => {
     await server.close();
   });
 
+  describe('allowedOrigins', () => {
+    /** Sends a health check that claims `origin` through the mounted middleware. */
+    function askWithOrigin(allowedOrigins: string[] | undefined, origin: string) {
+      const root = makeProject();
+      const plugin = resolved({ root, allowedOrigins }, root);
+      const { server, use } = fakeServer();
+      (plugin.configureServer as ConfigureServerFn)(server);
+      const middleware = use.mock.calls[0]?.[0] as (req: unknown, res: unknown) => void;
+      return new Promise<{ status: number; allowOrigin: string | undefined }>((resolve) => {
+        const headers: Record<string, string> = {};
+        const res = {
+          statusCode: 200,
+          headersSent: false,
+          setHeader: (name: string, value: string) => {
+            headers[name.toLowerCase()] = String(value);
+          },
+          end: () =>
+            resolve({
+              status: res.statusCode,
+              allowOrigin: headers['access-control-allow-origin'],
+            }),
+        };
+        middleware(
+          {
+            url: `${API_PREFIX}/api/health`,
+            method: 'GET',
+            headers: { host: 'localhost:5173', origin },
+            socket: { remoteAddress: '127.0.0.1' },
+          },
+          res,
+        );
+      });
+    }
+
+    it('passes the listed origins to the handler', async () => {
+      const reply = await askWithOrigin(
+        ['https://app.localhost:8443'],
+        'https://app.localhost:8443',
+      );
+
+      expect(reply).toEqual({ status: 200, allowOrigin: 'https://app.localhost:8443' });
+    });
+
+    it('still refuses an origin that is not listed', async () => {
+      const reply = await askWithOrigin(['https://app.localhost:8443'], 'https://evil.example.com');
+
+      expect(reply.status).toBe(403);
+    });
+
+    it('refuses the same origin when nothing is listed', async () => {
+      expect((await askWithOrigin(undefined, 'https://app.localhost:8443')).status).toBe(403);
+    });
+  });
+
   it('warns once when the overlay bundle has not been built', () => {
     const root = makeProject();
     const missing = join(root, 'dist', 'overlay.js');

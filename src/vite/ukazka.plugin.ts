@@ -19,6 +19,11 @@ export interface UkazkaViteOptions {
    * from 0.2 to 1. Defaults to 0.5; 1 keeps them solid.
    */
   idleOpacity?: number;
+  /**
+   * Origins besides the dev server's own that may write notes, e.g. "https://app.localhost:8443"
+   * when a local HTTPS proxy sits in front of Vite. Default: none.
+   */
+  allowedOrigins?: string[];
   /** Path to the overlay bundle. Defaults to "overlay.js" next to the plugin. */
   overlayFile?: string;
 }
@@ -64,6 +69,7 @@ export function ukazka(options: UkazkaViteOptions = {}): Plugin {
       const handler = createUkazkaHandler({
         root: projectRoot,
         overlayFile,
+        allowedOrigins: options.allowedOrigins,
         onForwardedRequest: () =>
           server.config.logger.warn(
             'ukazka refused a request relayed by a tunnel or proxy: it does not work through a tunnel or proxy, open the dev server directly on this machine',
