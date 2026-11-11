@@ -22,6 +22,7 @@ import {
   MAX_BODY_BYTES,
   normalizeOrigin,
   parseJson,
+  parseLocalHost,
   RequestLimitError,
   readBody,
   sendError,
@@ -106,7 +107,10 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
     const normalized = normalizeOrigin(origin);
     if (normalized === null) return false;
     const scheme = (req.socket as { encrypted?: boolean }).encrypted ? 'https' : 'http';
-    const own = normalizeOrigin(`${scheme}://${req.headers.host ?? ''}`);
+    // Built from the checked parts of Host, never from the raw header.
+    const host = parseLocalHost(req.headers.host);
+    const own =
+      host && normalizeOrigin(`${scheme}://${host.hostname}${host.port ? `:${host.port}` : ''}`);
     return normalized === own || allowedOrigins.has(normalized);
   }
 

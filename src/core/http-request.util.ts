@@ -34,16 +34,6 @@ export const MAX_BODY_BYTES =
   LIMITS.jsonBytes +
   LIMITS.attachmentsPerMessage * (Math.ceil(LIMITS.attachmentBytes / 3) * 4 + 64);
 
-/** Host name of a "Host" header value, without the port: "[::1]:5173" gives "[::1]". */
-function hostnameOfHeader(value: string): string {
-  if (value.startsWith('[')) {
-    const end = value.indexOf(']');
-    return end === -1 ? value : value.slice(0, end + 1);
-  }
-  const colon = value.indexOf(':');
-  return colon === -1 ? value : value.slice(0, colon);
-}
-
 const LOOPBACK_ADDRESSES: ReadonlySet<string> = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 /** True when the peer address of a connection is this machine. Unknown addresses are refused. */
@@ -71,10 +61,33 @@ export function isForwardedRequest(headers: IncomingMessage['headers']): boolean
   return FORWARDING_HEADERS.some((name) => headers[name] !== undefined);
 }
 
-/** True when the Host header names this machine; anything else may be DNS rebinding. */
+/** A Host header is a name and an optional port, nothing else: no userinfo, path or spaces. */
+const HOST_HEADER_PATTERN = /^(\[::1\]|[a-z0-9.-]+)(?::(\d{1,5}))?$/i;
+
+export interface LocalHost {
+  /** Lower-case host name, "[::1]" for IPv6. */
+  hostname: string;
+  /** Digits only, or undefined when the header names no port. */
+  port: string | undefined;
+}
+
+/**
+ * Parses a Host header that names this machine; null for anything else (a foreign name, or a
+ * value that is more than a name and a port, which may be DNS rebinding or a parser trick).
+ */
+export function parseLocalHost(value: string | undefined): LocalHost | null {
+  if (!value) return null;
+  const match = HOST_HEADER_PATTERN.exec(value);
+  const hostname = match?.[1]?.toLowerCase();
+  if (!match || !hostname || !LOCAL_HOSTNAME_PATTERN.test(hostname)) return null;
+  const port = match[2];
+  if (port !== undefined && Number(port) > 65_535) return null;
+  return { hostname, port };
+}
+
+/** True when the Host header names this machine. */
 export function isLocalHostHeader(value: string | undefined): boolean {
-  if (!value) return false;
-  return LOCAL_HOSTNAME_PATTERN.test(hostnameOfHeader(value));
+  return parseLocalHost(value) !== null;
 }
 
 /** Canonical form of an origin ("HTTP://Localhost:80/" gives "http://localhost"), or null. */

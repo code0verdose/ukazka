@@ -216,15 +216,17 @@ describe('ukazka http handler', () => {
   });
 
   describe('request protection', () => {
-    it.each(['evil.example.com', 'localhost.evil.com', '127.0.0.1.evil.com'])(
-      'refuses Host "%s" with 403',
-      async (host) => {
-        const reply = await call('/__ukazka/api/health', { headers: { host } });
+    it.each([
+      'evil.example.com',
+      'localhost.evil.com',
+      '127.0.0.1.evil.com',
+      'localhost:80@evil.com',
+    ])('refuses Host "%s" with 403', async (host) => {
+      const reply = await call('/__ukazka/api/health', { headers: { host } });
 
-        expect(reply.status).toBe(403);
-        expect(reply.json().error.code).toBe('forbidden');
-      },
-    );
+      expect(reply.status).toBe(403);
+      expect(reply.json().error.code).toBe('forbidden');
+    });
 
     it.each(['localhost:5173', '127.0.0.1:4747', '[::1]:5173', 'app.localhost:3000', 'localhost'])(
       'accepts Host "%s"',
