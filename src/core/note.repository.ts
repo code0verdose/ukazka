@@ -3,7 +3,7 @@ import { NOTES_DIR, type Note, NoteNotFoundError, SERVER_LIMITS, UkazkaError } f
 import { writeFileAtomic } from './atomic-write.util';
 import { type FileLockOptions, withFileLock } from './note-lock.util';
 import { assertNoteShape } from './note-shape.util';
-import { ensureStorage, storagePath } from './storage.util';
+import { assertStorageNotLinked, ensureStorage, storagePath } from './storage.util';
 
 export interface NoteRepositoryOptions {
   root: string;
@@ -53,6 +53,7 @@ export function createNoteRepository(options: NoteRepositoryOptions): NoteReposi
   const pathOf = (id: number) => storagePath(root, NOTES_DIR, fileName(id));
 
   async function names(): Promise<Array<{ id: number; name: string }>> {
+    await assertStorageNotLinked(root);
     const entries = await readdir(dir).catch((error: NodeJS.ErrnoException) => {
       if (error.code === 'ENOENT') return [] as string[];
       throw error;
@@ -116,6 +117,7 @@ export function createNoteRepository(options: NoteRepositoryOptions): NoteReposi
   }
 
   async function get(id: number): Promise<Note> {
+    await assertStorageNotLinked(root);
     const note = await readOne(id, fileName(id));
     if (!note) throw new NoteNotFoundError(id);
     return note;

@@ -2,7 +2,7 @@ import { type FSWatcher, watch } from 'node:fs';
 import { mkdir, stat } from 'node:fs/promises';
 import { NOTES_DIR, type Note, type NoteEvent } from '../shared';
 import { createNoteRepository } from './note.repository';
-import { storagePath } from './storage.util';
+import { assertStorageNotLinked, storagePath } from './storage.util';
 
 export interface NoteEventsOptions {
   root: string;
@@ -165,6 +165,7 @@ export function createNoteEventsService(options: NoteEventsOptions): NoteEventsS
   }
 
   async function start(): Promise<void> {
+    await assertStorageNotLinked(options.root);
     await mkdir(dir, { recursive: true });
     await scanOnce(false);
     if (closed) return;

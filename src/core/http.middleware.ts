@@ -30,6 +30,7 @@ import { createNoteRepository } from './note.repository';
 import { createNoteEventsService } from './note-events.service';
 import { parseCreateNoteInput, parseUserAction } from './note-validation.util';
 import { defaultOverlayFile } from './overlay-file.util';
+import { assertStorageNotLinked } from './storage.util';
 import { sweepStorage } from './storage-sweep.util';
 
 /** Interval of the comment line that keeps idle event streams open. */
@@ -200,6 +201,7 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
       return notFound();
     }
     if (!attachments.isValidName(name)) return notFound();
+    await assertStorageNotLinked(root);
     let bytes: Buffer;
     try {
       bytes = await readFile(attachments.pathOf(name));

@@ -1,5 +1,13 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer, type IncomingMessage, request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -604,6 +612,28 @@ describe('ukazka http handler', () => {
 
       expect(await reply).toBe(408);
       req.destroy();
+    });
+  });
+
+  describe('storage that is a symbolic link', () => {
+    it('answers 403 and writes nothing through the link', async () => {
+      const elsewhere = mkdtempSync(join(tmpdir(), 'ukazka-http-target-'));
+      symlinkSync(elsewhere, join(root, '.ukazka'));
+      try {
+        const list = await call('/__ukazka/api/notes');
+        const create = await post('/__ukazka/api/notes', validCreateInput());
+        const file = await call('/__ukazka/api/attachments/1-1.png');
+        const events = await call('/__ukazka/api/events');
+
+        expect(list.status).toBe(403);
+        expect(list.json().error.message).toMatch(/symbolic link/);
+        expect(create.status).toBe(403);
+        expect(file.status).toBe(403);
+        expect(events.status).toBe(403);
+        expect(readdirSync(elsewhere)).toEqual([]);
+      } finally {
+        rmSync(elsewhere, { recursive: true, force: true });
+      }
     });
   });
 

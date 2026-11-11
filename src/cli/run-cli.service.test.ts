@@ -5,6 +5,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -174,6 +175,20 @@ describe('runCli', () => {
       expect(text.err).toContain('skipping 0002.json');
       expect(text.err).toContain('skipping 0003.json');
       expect(JSON.parse(json.out).notes).toHaveLength(1);
+    });
+
+    it('refuses a storage folder that is a symbolic link, with exit 1 and a clear reason', async () => {
+      const elsewhere = realpathSync(mkdtempSync(join(tmpdir(), 'ukazka-cli-target-')));
+      symlinkSync(elsewhere, join(root, '.ukazka'));
+      try {
+        const { code, err } = await run(['list']);
+
+        expect(code).toBe(1);
+        expect(err).toContain('symbolic link');
+        expect(err).toContain(join(root, '.ukazka'));
+      } finally {
+        rmSync(elsewhere, { recursive: true, force: true });
+      }
     });
 
     it('says so when there are no notes at all', async () => {
