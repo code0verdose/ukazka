@@ -128,6 +128,7 @@ describe('runCli', () => {
 
       expect(code).toBe(0);
       expect(out).toContain('Очередь пуста');
+      expect(out).toContain(join(root, '.ukazka'));
       expect(out).toContain('review 1');
     });
 
@@ -180,6 +181,7 @@ describe('runCli', () => {
 
       expect(code).toBe(0);
       expect(out).toContain('Замечаний пока нет');
+      expect(out).toContain(join(root, '.ukazka'));
     });
 
     it('filters by --status, --all and --page', async () => {
@@ -377,6 +379,7 @@ describe('runCli', () => {
 
       expect(code).toBe(0);
       expect(out).toContain(root);
+      expect(out).toContain(join(root, '.ukazka'));
       expect(out).toContain('всего 2');
       expect(out).toContain('open 1');
       expect(out).toContain('dismissed 1');

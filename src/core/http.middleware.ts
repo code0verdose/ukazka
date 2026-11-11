@@ -1,7 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   API_PREFIX,
   type Attachment,
@@ -29,6 +27,7 @@ import {
 import { createNoteRepository } from './note.repository';
 import { createNoteEventsService } from './note-events.service';
 import { parseCreateNoteInput, parseUserAction } from './note-validation.util';
+import { defaultOverlayFile } from './overlay-file.util';
 
 /** Interval of the comment line that keeps idle event streams open. */
 export const SSE_HEARTBEAT_MS = 25_000;
@@ -39,10 +38,6 @@ const CONTENT_TYPE_BY_EXT: Readonly<Record<string, string>> = {
   webp: 'image/webp',
   gif: 'image/gif',
 };
-
-function defaultOverlayFile(): string {
-  return join(dirname(fileURLToPath(import.meta.url)), 'overlay.js');
-}
 
 function isInsidePrefix(url: string | undefined): boolean {
   if (!url) return false;

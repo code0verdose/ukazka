@@ -1,8 +1,10 @@
-import { relative, sep } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import type { HtmlTagDescriptor, Plugin } from 'vite';
 import { createUkazkaHandler } from '../core/http.middleware';
+import { defaultOverlayFile } from '../core/overlay-file.util';
 import { findProjectRoot } from '../core/project-root.util';
-import { API_PREFIX } from '../shared';
+import { API_PREFIX, STORAGE_DIR } from '../shared';
 import { addJsxSource } from '../transform';
 
 export interface UkazkaViteOptions {
@@ -12,6 +14,8 @@ export interface UkazkaViteOptions {
   accent?: string;
   /** Hotkey that toggles the overlay, e.g. "Alt+U". */
   hotkey?: string;
+  /** Path to the overlay bundle. Defaults to "overlay.js" next to the plugin. */
+  overlayFile?: string;
 }
 
 const LOCAL_LISTEN_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1']);
@@ -38,6 +42,7 @@ function stripQuery(id: string): string {
  */
 export function ukazka(options: UkazkaViteOptions = {}): Plugin {
   let root = options.root;
+  let announced = false;
 
   return {
     name: 'ukazka',
@@ -49,8 +54,21 @@ export function ukazka(options: UkazkaViteOptions = {}): Plugin {
     },
 
     configureServer(server) {
-      const handler = createUkazkaHandler({ root: root ?? findProjectRoot(process.cwd()) });
+      const projectRoot = root ?? findProjectRoot(process.cwd());
+      const overlayFile = options.overlayFile ?? defaultOverlayFile();
+      const handler = createUkazkaHandler({ root: projectRoot, overlayFile });
       server.middlewares.use(handler.handle);
+
+      if (!announced) {
+        announced = true;
+        const { logger } = server.config;
+        if (!existsSync(overlayFile)) {
+          logger.warn(
+            `ukazka: the overlay bundle is missing at ${overlayFile}; run "pnpm build" in the package`,
+          );
+        }
+        logger.info(`ukazka: notes are kept in ${join(projectRoot, STORAGE_DIR)}`);
+      }
 
       if (listensBeyondLoopback(server.config.server.host)) {
         server.config.logger.warn(

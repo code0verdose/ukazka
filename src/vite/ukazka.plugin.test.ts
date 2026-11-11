@@ -120,12 +120,13 @@ describe('ukazka plugin: dev server', () => {
     const use = vi.fn();
     const close = vi.fn(async () => {});
     const warn = vi.fn();
+    const info = vi.fn();
     const server = {
       middlewares: { use },
       close,
-      config: { server: { host }, logger: { warn, info: vi.fn() } },
+      config: { server: { host }, logger: { warn, info } },
     } as unknown as ViteDevServer;
-    return { server, use, close, warn };
+    return { server, use, close, warn, info };
   }
 
   it('mounts the handler as a middleware', () => {
@@ -159,8 +160,10 @@ describe('ukazka plugin: dev server', () => {
       const plugin = resolved({ root }, root);
       const { server, warn } = fakeServer(host);
       (plugin.configureServer as ConfigureServerFn)(server);
-      expect(warn).toHaveBeenCalledTimes(1);
-      expect(warn.mock.calls[0]?.[0]).toMatch(/only answers requests from this machine/);
+      const about = warn.mock.calls.filter(([m]) =>
+        /only answers requests from this machine/.test(String(m)),
+      );
+      expect(about).toHaveLength(1);
     },
   );
 
@@ -174,6 +177,46 @@ describe('ukazka plugin: dev server', () => {
       expect(warn.mock.calls.filter(([m]) => /machine/.test(String(m)))).toEqual([]);
     },
   );
+
+  it('warns once when the overlay bundle has not been built', () => {
+    const root = makeProject();
+    const missing = join(root, 'dist', 'overlay.js');
+    const plugin = resolved({ root, overlayFile: missing }, root);
+    const { server, warn } = fakeServer();
+
+    (plugin.configureServer as ConfigureServerFn)(server);
+    (plugin.configureServer as ConfigureServerFn)(server);
+
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    expect(messages.filter((message) => message.includes('overlay'))).toHaveLength(1);
+    expect(messages.join('\n')).toContain(missing);
+    expect(messages.join('\n')).toContain('pnpm build');
+  });
+
+  it('stays quiet about the overlay when the bundle exists', () => {
+    const root = makeProject();
+    const bundle = join(root, 'overlay.js');
+    writeFileSync(bundle, '');
+    const plugin = resolved({ root, overlayFile: bundle }, root);
+    const { server, warn } = fakeServer();
+
+    (plugin.configureServer as ConfigureServerFn)(server);
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('says once where the notes are kept', () => {
+    const root = makeProject();
+    const plugin = resolved({ root }, root);
+    const { server, info } = fakeServer();
+
+    (plugin.configureServer as ConfigureServerFn)(server);
+    (plugin.configureServer as ConfigureServerFn)(server);
+
+    const lines = info.mock.calls.map(([message]) => String(message));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(join(root, '.ukazka'));
+  });
 
   it('closes the handler when the server closes', async () => {
     const root = makeProject();

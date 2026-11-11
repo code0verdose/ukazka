@@ -1,4 +1,5 @@
-import type { Note, NoteStatus } from '../shared';
+import { join } from 'node:path';
+import { type Note, type NoteStatus, STORAGE_DIR, sanitizeText } from '../shared';
 import { CliUsageError } from './cli.errors';
 import { boolFlag, expectNoPositionals, stringFlag } from './cli-args.util';
 import type { CliCommandDefinition } from './cli-command.types';
@@ -37,7 +38,7 @@ export const listCommand: CliCommandDefinition = {
     const statuses: NoteStatus[] = statusFlag ? parseStatuses(statusFlag) : ['open'];
     const pageFilter = stringFlag(parsed, 'page');
     const showAll = boolFlag(parsed, 'all');
-    const { notes, attachments } = openStore(parsed, context);
+    const { root, notes, attachments } = openStore(parsed, context);
 
     const scoped = (await notes.list()).filter(
       (note) =>
@@ -53,11 +54,12 @@ export const listCommand: CliCommandDefinition = {
 
     const summary = formatSummary(scoped);
     if (shown.length === 0) {
+      const where = sanitizeText(join(root, STORAGE_DIR));
       const scope = showAll ? '' : ` (статус: ${statuses.join(', ')})`;
       context.stdout.write(
         scoped.length === 0
-          ? 'Замечаний пока нет.\n'
-          : `Очередь пуста${scope}.\nСводка: ${summary}\n`,
+          ? `Замечаний пока нет. Папка: ${where}\n`
+          : `Очередь пуста${scope}. Папка: ${where}\nСводка: ${summary}\n`,
       );
       return 0;
     }
