@@ -1,0 +1,58 @@
+{
+  "name": "ukazka",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dev-only UI inspector that turns on-page remarks into tasks for coding agents",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "ukazka": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/types/core/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/types/vite/index.d.ts",
+      "default": "./dist/vite.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
+    "dev": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "demo": "pnpm build && pnpm --filter ukazka-demo dev"
+  },
+  "peerDependencies": {
+    "vite": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@babel/parser": "^8.1.0",
+    "@biomejs/biome": "^2.6.6",
+    "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.0",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "magic-string": "^1.4.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.7",
+    "vitest": "^5.1.0"
+  }
+}

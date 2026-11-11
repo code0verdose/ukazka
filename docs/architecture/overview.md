@@ -176,6 +176,7 @@ ukazka init    [--claude] [--codex] [--global]
 #4 [open] /pricing
   замечание:  Отступ сверху великоват, сделай как у соседней карточки
   код:        src/pages/pricing/ui/plan-card.component.tsx:42:7
+  ближайший код: src/pages/pricing/page.tsx:18:5 (3 шага вверх) — только если у самого элемента места в коде нет
   компоненты: PlanCard < PlanList < PricingPage
   селектор:   main > section.plans > div:nth-of-type(2)
   элемент:    <div class="card card--featured"> 320×412, текст «Pro — 990 ₽ в месяц»
