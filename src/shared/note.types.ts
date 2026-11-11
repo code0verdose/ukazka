@@ -53,7 +53,7 @@ export interface Anchor {
   source?: SourceLoc;
   /** Source of the nearest ancestor that carries the attribute; distance is the number of steps up. */
   sourceNearest?: SourceLoc & { distance: number };
-  /** Index among elements sharing the same source value (rows rendered by a loop). */
+  /** Zero-based index among elements sharing the same source value (rows rendered by a loop). */
   sourceIndex?: number;
   /** React component chain, nearest first. */
   components?: string[];
