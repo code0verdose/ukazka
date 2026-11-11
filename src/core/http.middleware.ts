@@ -201,7 +201,7 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
       res.setHeader('Vary', 'Origin');
     }
     const method = req.method ?? 'GET';
-    if (origin !== undefined && !localOrigin && method !== 'GET') {
+    if (origin !== undefined && !localOrigin) {
       throw new UkazkaError('forbidden', 'Origin is not allowed');
     }
     if (method === 'OPTIONS') {

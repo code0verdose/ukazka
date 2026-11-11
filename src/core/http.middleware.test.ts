@@ -239,12 +239,20 @@ describe('ukazka http handler', () => {
       expect(reply.headers.vary).toContain('Origin');
     });
 
-    it('does not hand CORS headers to a foreign origin even on reads', async () => {
-      const reply = await call('/__ukazka/api/notes', {
-        headers: { origin: 'https://evil.example.com' },
-      });
+    it('refuses a foreign origin on reads too, without CORS headers', async () => {
+      for (const path of ['/__ukazka/api/notes', '/__ukazka/api/events', '/__ukazka/api/health']) {
+        const reply = await call(path, { headers: { origin: 'https://evil.example.com' } });
 
-      expect(reply.headers['access-control-allow-origin']).toBeUndefined();
+        expect(reply.status).toBe(403);
+        expect(reply.headers['access-control-allow-origin']).toBeUndefined();
+      }
+    });
+
+    it('still serves reads with a local origin or with no origin', async () => {
+      const variants: Array<Record<string, string>> = [{ origin: 'http://localhost:5173' }, {}];
+      for (const headers of variants) {
+        expect((await call('/__ukazka/api/notes', { headers })).status).toBe(200);
+      }
     });
 
     it('answers a preflight from a local origin and refuses a foreign one', async () => {
