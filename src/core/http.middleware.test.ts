@@ -503,6 +503,86 @@ describe('ukazka http handler', () => {
     });
   });
 
+  describe('forwarded requests', () => {
+    const FORWARDING_HEADERS = [
+      'X-Forwarded-For',
+      'X-Forwarded-Host',
+      'X-Forwarded-Proto',
+      'Forwarded',
+      'Via',
+      'X-Real-IP',
+      'CF-Connecting-IP',
+      'True-Client-IP',
+    ];
+
+    it.each(FORWARDING_HEADERS)('refuses a request carrying %s with 403', async (name) => {
+      const reply = await call('/__ukazka/api/notes', {
+        headers: { host: 'localhost:5173', [name]: '203.0.113.9' },
+      });
+
+      expect(reply.status).toBe(403);
+      expect(reply.json().error.code).toBe('forbidden');
+      expect(await repo().list()).toEqual([]);
+    });
+
+    it('refuses a write that carries a forwarding header and stores nothing', async () => {
+      const reply = await post('/__ukazka/api/notes', validCreateInput(), { via: '1.1 tunnel' });
+
+      expect(reply.status).toBe(403);
+      expect(await repo().list()).toEqual([]);
+    });
+
+    it('reports the refusal once, however many forwarded requests come', async () => {
+      const onForwardedRequest = vi.fn();
+      const watched = createUkazkaHandler({ root, overlayFile, onForwardedRequest });
+      const forwarded = () =>
+        new Promise<number>((resolve) => {
+          const res = {
+            statusCode: 200,
+            headersSent: false,
+            setHeader: () => undefined,
+            end: () => resolve(res.statusCode),
+          };
+          const req = {
+            url: '/__ukazka/api/health',
+            method: 'GET',
+            headers: { host: 'localhost', 'x-forwarded-for': '203.0.113.9' },
+            socket: { remoteAddress: '127.0.0.1' },
+          };
+          watched.handle(req as unknown as IncomingMessage, res as never);
+        });
+
+      expect(await forwarded()).toBe(403);
+      expect(await forwarded()).toBe(403);
+      await watched.close();
+
+      expect(onForwardedRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not report a refused remote address as a forwarded request', async () => {
+      const onForwardedRequest = vi.fn();
+      const watched = createUkazkaHandler({ root, overlayFile, onForwardedRequest });
+      await new Promise<void>((resolve) => {
+        const res = {
+          statusCode: 200,
+          headersSent: false,
+          setHeader: () => undefined,
+          end: resolve,
+        };
+        const req = {
+          url: '/__ukazka/api/health',
+          method: 'GET',
+          headers: { host: 'localhost', via: '1.1 x' },
+          socket: { remoteAddress: '10.0.0.5' },
+        };
+        watched.handle(req as unknown as IncomingMessage, res as never);
+      });
+      await watched.close();
+
+      expect(onForwardedRequest).not.toHaveBeenCalled();
+    });
+  });
+
   describe('remote address', () => {
     /** Runs the handler on a fake connection that comes from `remoteAddress`. */
     function callFrom(remoteAddress: string | undefined, host = 'localhost:5173') {

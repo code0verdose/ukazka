@@ -61,7 +61,14 @@ export function ukazka(options: UkazkaViteOptions = {}): Plugin {
     configureServer(server) {
       const projectRoot = root ?? findProjectRoot(process.cwd());
       const overlayFile = options.overlayFile ?? defaultOverlayFile();
-      const handler = createUkazkaHandler({ root: projectRoot, overlayFile });
+      const handler = createUkazkaHandler({
+        root: projectRoot,
+        overlayFile,
+        onForwardedRequest: () =>
+          server.config.logger.warn(
+            'ukazka refused a request relayed by a tunnel or proxy: it does not work through a tunnel or proxy, open the dev server directly on this machine',
+          ),
+      });
       server.middlewares.use(handler.handle);
 
       if (!announced) {

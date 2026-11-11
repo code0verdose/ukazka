@@ -51,6 +51,26 @@ export function isLoopbackAddress(address: string | undefined): boolean {
   return address !== undefined && LOOPBACK_ADDRESSES.has(address);
 }
 
+/**
+ * Headers that tunnels and reverse proxies add and a client cannot strip. A request carrying
+ * any of them has been relayed, so its loopback peer address says nothing about its origin.
+ */
+const FORWARDING_HEADERS = [
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'forwarded',
+  'via',
+  'x-real-ip',
+  'cf-connecting-ip',
+  'true-client-ip',
+] as const;
+
+/** True when the request was relayed by a tunnel or a proxy. */
+export function isForwardedRequest(headers: IncomingMessage['headers']): boolean {
+  return FORWARDING_HEADERS.some((name) => headers[name] !== undefined);
+}
+
 /** True when the Host header names this machine; anything else may be DNS rebinding. */
 export function isLocalHostHeader(value: string | undefined): boolean {
   if (!value) return false;

@@ -15,6 +15,7 @@ import { createAttachmentRepository, nextAttachmentIndex } from './attachment.re
 import { decodeAttachments } from './attachment-decode.util';
 import type { UkazkaHandler, UkazkaHandlerOptions } from './handler.types';
 import {
+  isForwardedRequest,
   isJsonContentType,
   isLocalHostHeader,
   isLoopbackAddress,
@@ -74,6 +75,20 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
   void sweepStorage(root).catch((error: unknown) =>
     warn(`cleanup failed: ${describeFailure(error)}`),
   );
+
+  let forwardedReported = false;
+  /** Tells the host once that a relayed request was refused; repeating it would only be noise. */
+  function reportForwarded(): void {
+    if (forwardedReported) return;
+    forwardedReported = true;
+    const notify =
+      options.onForwardedRequest ??
+      (() =>
+        warn(
+          'refused a request relayed by a tunnel or proxy; ukazka only works on this machine directly',
+        ));
+    notify();
+  }
 
   let closed = false;
   let openStreams = 0;
@@ -265,6 +280,15 @@ export function createUkazkaHandler(options: UkazkaHandlerOptions): UkazkaHandle
     // The connection must come from this machine; the Host header says nothing about that.
     if (!isLoopbackAddress(req.socket?.remoteAddress)) {
       throw new UkazkaError('forbidden', 'Only requests from this machine are accepted');
+    }
+    // A tunnel or proxy connects from this machine, so the address above cannot tell its
+    // internet clients apart from local ones. The headers it adds can.
+    if (isForwardedRequest(req.headers)) {
+      reportForwarded();
+      throw new UkazkaError(
+        'forbidden',
+        'Forwarded requests are not accepted; ukazka does not work through a tunnel or proxy',
+      );
     }
     if (!isLocalHostHeader(req.headers.host)) {
       throw new UkazkaError('forbidden', 'Host is not allowed');

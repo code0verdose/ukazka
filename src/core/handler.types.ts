@@ -10,6 +10,11 @@ export interface UkazkaHandlerOptions {
    * "http://localhost:5173" for pages served by another dev server. Default: none.
    */
   allowedOrigins?: string[];
+  /**
+   * Called once, the first time a request relayed by a tunnel or proxy is refused. Defaults to
+   * a warning on stderr.
+   */
+  onForwardedRequest?: () => void;
 }
 
 /**

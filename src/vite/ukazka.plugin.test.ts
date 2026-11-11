@@ -187,6 +187,39 @@ describe('ukazka plugin: dev server', () => {
     },
   );
 
+  it('warns once in the Vite logger that a tunnel or proxy does not work', async () => {
+    const root = makeProject();
+    const plugin = resolved({ root }, root);
+    const { server, use, warn } = fakeServer();
+    (plugin.configureServer as ConfigureServerFn)(server);
+    const middleware = use.mock.calls[0]?.[0] as (req: unknown, res: unknown) => void;
+    const forwarded = () =>
+      new Promise<number>((resolve) => {
+        const res = {
+          statusCode: 200,
+          headersSent: false,
+          setHeader: () => undefined,
+          end: () => resolve(res.statusCode),
+        };
+        middleware(
+          {
+            url: `${API_PREFIX}/api/health`,
+            method: 'GET',
+            headers: { host: 'localhost', 'x-forwarded-for': '203.0.113.9' },
+            socket: { remoteAddress: '127.0.0.1' },
+          },
+          res,
+        );
+      });
+
+    expect(await forwarded()).toBe(403);
+    expect(await forwarded()).toBe(403);
+
+    const about = warn.mock.calls.filter(([m]) => /tunnel or proxy/.test(String(m)));
+    expect(about).toHaveLength(1);
+    await server.close();
+  });
+
   it('warns once when the overlay bundle has not been built', () => {
     const root = makeProject();
     const missing = join(root, 'dist', 'overlay.js');
