@@ -1,6 +1,7 @@
 import {
   ACTIVE_STATUSES,
   HISTORY_STATUSES,
+  isSafeSourcePath,
   type Message,
   type Note,
   type NoteStatus,
@@ -102,13 +103,16 @@ export function formatNote(note: Note, attachmentPath: (file: string) => string)
   const rows: string[] = [`#${note.id} [${line(note.status)}] ${line(note.page.path)}`];
 
   rows.push(field('замечание', note.thread[0]?.text ?? '', true));
-  if (anchor.source) rows.push(field('код', location(anchor.source)));
-  else if (anchor.sourceNearest) {
+  // Only places inside the project are printed; the agent opens whatever is printed here.
+  const own = anchor.source && isSafeSourcePath(anchor.source.file) ? anchor.source : undefined;
+  const nearest =
+    anchor.sourceNearest && isSafeSourcePath(anchor.sourceNearest.file)
+      ? anchor.sourceNearest
+      : undefined;
+  if (own) rows.push(field('код', location(own)));
+  else if (nearest) {
     rows.push(
-      field(
-        'ближайший код',
-        `${location(anchor.sourceNearest)} (${pluralSteps(anchor.sourceNearest.distance)} вверх)`,
-      ),
+      field('ближайший код', `${location(nearest)} (${pluralSteps(nearest.distance)} вверх)`),
     );
   }
   if (anchor.components?.length) rows.push(field('компоненты', anchor.components.join(' < ')));

@@ -3,6 +3,7 @@ import {
   type AttachmentUpload,
   type CreateNoteInput,
   hasControlChars,
+  isSafeSourcePath,
   LIMITS,
   NoteValidationError,
   type PageRef,
@@ -168,13 +169,18 @@ function parseAnchor(value: unknown): Anchor {
   if (!isAbsent(o.styles)) {
     anchor.styles = asStringRecord(o.styles, 'anchor.styles', MAX_STYLES, MAX_TOKEN, MAX_LABEL);
   }
-  if (!isAbsent(o.source)) anchor.source = parseSource(o.source, 'anchor.source');
+  // A location that points outside the project is dropped; the note is still created.
+  if (!isAbsent(o.source)) {
+    const source = parseSource(o.source, 'anchor.source');
+    if (isSafeSourcePath(source.file)) anchor.source = source;
+  }
   if (!isAbsent(o.sourceNearest)) {
     const near = asObject(o.sourceNearest, 'anchor.sourceNearest');
-    anchor.sourceNearest = {
+    const nearest = {
       ...parseSource(near, 'anchor.sourceNearest'),
       distance: asNumber(near.distance, 'anchor.sourceNearest.distance', 0, MAX_NUMBER, true),
     };
+    if (isSafeSourcePath(nearest.file)) anchor.sourceNearest = nearest;
   }
   if (!isAbsent(o.sourceIndex)) {
     anchor.sourceIndex = asNumber(o.sourceIndex, 'anchor.sourceIndex', 0, MAX_NUMBER, true);

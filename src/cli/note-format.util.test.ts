@@ -55,6 +55,31 @@ describe('formatNote', () => {
     expect(formatNote(withoutOwn, abs)).not.toMatch(/^ {2}код:/m);
   });
 
+  it.each(['/etc/passwd', '../../.ssh/config', 'C:\\x\\a.tsx', 'a/../b.tsx'])(
+    'does not print the unsafe location %s and falls back to the nearest safe one',
+    (file) => {
+      const note = baseNote();
+      note.anchor.source = { file, line: 1, column: 1 };
+      note.anchor.sourceNearest = { file: 'src/page.tsx', line: 18, column: 5, distance: 3 };
+
+      const text = formatNote(note, abs);
+
+      expect(text).not.toContain(file);
+      expect(text).toMatch(/^ {2}ближайший код: src\/page\.tsx:18:5 \(3 шага вверх\)$/m);
+    },
+  );
+
+  it('prints no code line when every location is unsafe', () => {
+    const note = baseNote();
+    note.anchor.source = { file: '/etc/passwd', line: 1, column: 1 };
+    note.anchor.sourceNearest = { file: '../x.tsx', line: 1, column: 1, distance: 1 };
+
+    const text = formatNote(note, abs);
+
+    expect(text).not.toMatch(/^ {2}(ближайший )?код:/m);
+    expect(text).not.toContain('passwd');
+  });
+
   it('leaves out empty fields', () => {
     const note = baseNote();
     delete note.anchor.source;

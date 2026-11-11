@@ -163,6 +163,45 @@ describe('parseCreateNoteInput', () => {
     });
   });
 
+  describe('code locations', () => {
+    const UNSAFE_FILES = ['/etc/passwd', '../x.tsx', 'a/../../x.tsx', 'C:/x.tsx', 'a\nb.tsx', ''];
+
+    it.each(UNSAFE_FILES)('drops anchor.source with the file %j and keeps the note', (file) => {
+      const input = validCreateInput();
+      input.anchor.source = { file, line: 1, column: 1 };
+
+      const parsed = parseCreateNoteInput(input);
+
+      expect(parsed.anchor).not.toHaveProperty('source');
+      expect(parsed.anchor.selector).toBe(input.anchor.selector);
+    });
+
+    it.each(UNSAFE_FILES)('drops anchor.sourceNearest with the file %j', (file) => {
+      const input = validCreateInput();
+      input.anchor.sourceNearest = { file, line: 1, column: 1, distance: 2 };
+
+      expect(parseCreateNoteInput(input).anchor).not.toHaveProperty('sourceNearest');
+    });
+
+    it('keeps a relative location as it is', () => {
+      const input = validCreateInput();
+      input.anchor.source = { file: 'src/a.tsx', line: 3, column: 4 };
+      input.anchor.sourceNearest = { file: 'src/b.tsx', line: 1, column: 2, distance: 1 };
+
+      const parsed = parseCreateNoteInput(structuredClone(input));
+
+      expect(parsed.anchor.source).toEqual(input.anchor.source);
+      expect(parsed.anchor.sourceNearest).toEqual(input.anchor.sourceNearest);
+    });
+
+    it('still rejects a location of the wrong shape', () => {
+      const input = validCreateInput();
+      (input.anchor as unknown as Record<string, unknown>).source = { file: 'a.tsx' };
+
+      expect(codeOf(() => parseCreateNoteInput(input))).toBe('bad_request');
+    });
+  });
+
   it('rejects non-string items in string lists and records', () => {
     const input = validCreateInput();
     (input.anchor as unknown as Record<string, unknown>).classes = ['a', 7];
