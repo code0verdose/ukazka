@@ -1,5 +1,5 @@
 import type { CreateNoteInput, Note, NoteEvent, UserAction } from '../../shared';
-import { NotesTransportError, toApiErrorCode } from './notes-transport.error';
+import { NotesTransportError, toApiErrorCode } from './notes-transport.errors';
 import type { NotesTransport } from './notes-transport.types';
 
 type Listener = (event: NoteEvent) => void;

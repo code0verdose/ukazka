@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreateNoteInput, Note, NoteEvent } from '../../shared';
 import { createHttpTransport } from './http.transport';
-import { NotesTransportError } from './notes-transport.error';
+import { NotesTransportError } from './notes-transport.errors';
 
 const BASE = 'http://localhost:5173/__ukazka';
 
