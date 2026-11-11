@@ -123,10 +123,10 @@ describe('looks', () => {
 describe('position', () => {
   it('sits on the top right corner of the element and follows it', async () => {
     await start();
-    expect(pin(1)?.style.transform).toBe('translate(189px, 89px)');
+    expect(pin(1)?.style.transform).toBe('translate(187px, 87px)');
     rect(1, 100, 50);
     await frame();
-    expect(pin(1)?.style.transform).toBe('translate(189px, 39px)');
+    expect(pin(1)?.style.transform).toBe('translate(187px, 37px)');
   });
 
   it('is not drawn when the element is off screen', async () => {

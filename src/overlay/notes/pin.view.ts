@@ -1,6 +1,7 @@
 import type { Note } from '../../shared';
 import { h } from '../shell/dom.util';
 import { createIcon } from '../shell/icons.util';
+import { SIZES } from '../shell/metrics.constant';
 import { NOTES_STRINGS } from './notes.strings.constant';
 
 export interface PinView {
@@ -16,7 +17,7 @@ function face(note: Note): HTMLElement {
     case 'question':
       return h('span', { class: 'pin-face' }, ['?']);
     case 'review':
-      return h('span', { class: 'pin-face' }, [createIcon('check')]);
+      return h('span', { class: 'pin-face' }, [createIcon('check', { size: SIZES.pinIcon })]);
     case 'in_progress':
       return h('span', { class: 'pin-face' }, [
         h('span', { class: 'pin-ring', 'aria-hidden': 'true' }),

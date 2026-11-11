@@ -1,5 +1,6 @@
 import type { Note, UserAction } from '../../shared';
 import { h } from '../shell/dom.util';
+import { SIZES } from '../shell/metrics.constant';
 import type { Box, OverlayContext } from '../shell/overlay-context.types';
 import type { AnchorIndex } from './anchor-index.service';
 import { anchorSummary } from './anchor-summary.util';
@@ -14,7 +15,7 @@ import { createStatusBadge } from './status-badge.view';
 import { createWindowHeader } from './window-header.view';
 import type { FloatingWindow, WindowHost } from './window-host.controller';
 
-const WIDTH = 360;
+const WIDTH = SIZES.windowWidth;
 
 /** Actions that ask for text first; the others go straight to the server. */
 type ComposedAction = Extract<UserActionType, 'reply' | 'reopen' | 'edit'>;

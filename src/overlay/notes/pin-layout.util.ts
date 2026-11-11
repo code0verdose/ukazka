@@ -1,6 +1,7 @@
+import { SIZES } from '../shell/metrics.constant';
 import type { Box, Size } from '../shell/overlay-context.types';
 
-export const PIN_SIZE = 22;
+export const PIN_SIZE = SIZES.pin;
 const EDGE = 2;
 
 export interface Spot {
@@ -38,7 +39,7 @@ export function pinPosition(rect: Box, viewport: Size): { x: number; y: number }
  */
 export function spreadPins(
   spots: readonly Spot[],
-  step = 16,
+  step = SIZES.pinStep,
 ): Map<number, { x: number; y: number }> {
   const placed: Array<{ x: number; y: number }> = [];
   const result = new Map<number, { x: number; y: number }>();

@@ -46,8 +46,8 @@ describe('spreadPins', () => {
     ];
     const result = spreadPins(spots);
     expect(result.get(1)).toEqual({ x: 100, y: 100 });
-    expect(result.get(2)).toEqual({ x: 72, y: 102 });
-    expect(result.get(3)).toEqual({ x: 52, y: 100 });
+    expect(result.get(2)).toEqual({ x: 64, y: 102 });
+    expect(result.get(3)).toEqual({ x: 40, y: 100 });
   });
 
   it('stops at the screen edge instead of leaving the screen', () => {

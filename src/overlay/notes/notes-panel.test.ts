@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frame } from '../inspect/inspect.test-helpers';
 import { NotesTransportError } from '../transport';
 import { NOTES_STRINGS } from './notes.strings.constant';
+import { PANEL_WIDTH } from './notes.styles';
 import {
   type FakeTransport,
   fakeTransport,
@@ -74,7 +75,7 @@ describe('opening', () => {
     bundle.ctx.store.set({ panel: 'notes' });
     expect(panel().dataset.open).toBe('true');
     expect(panel().hasAttribute('inert')).toBe(false);
-    expect(bundle.ctx.host.style.getPropertyValue('--uk-inset-right')).toBe('340px');
+    expect(bundle.ctx.host.style.getPropertyValue('--uk-inset-right')).toBe(`${PANEL_WIDTH}px`);
     bundle.ctx.store.set({ panel: 'layers' });
     expect(bundle.ctx.host.style.getPropertyValue('--uk-inset-right')).toBe('0px');
   });

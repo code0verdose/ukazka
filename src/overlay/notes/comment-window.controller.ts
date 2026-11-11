@@ -1,4 +1,5 @@
 import { buildAnchor } from '../anchor';
+import { SIZES } from '../shell/metrics.constant';
 import type { OverlayContext } from '../shell/overlay-context.types';
 import { anchorSummary } from './anchor-summary.util';
 import { createComposer } from './composer.view';
@@ -7,7 +8,7 @@ import { NOTES_STRINGS } from './notes.strings.constant';
 import { createWindowHeader } from './window-header.view';
 import type { WindowHost } from './window-host.controller';
 
-const WIDTH = 320;
+const WIDTH = SIZES.windowWidth;
 
 /** Opens the comment window on `pick` and turns what is typed into a note. */
 export function setupCommentWindow(
