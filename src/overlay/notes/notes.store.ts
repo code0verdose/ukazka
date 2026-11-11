@@ -75,6 +75,8 @@ export function createNotesStore(transport: NotesTransport): NotesStore {
   async function reload(): Promise<void> {
     const mine = { touched: new Set<number>(), removed: new Set<number>() };
     pending = mine;
+    // A retry after a failed first load shows the loading state again.
+    if (store.get().phase === 'error') store.set({ phase: 'loading' });
     try {
       const list = await transport.list();
       if (destroyed) return;

@@ -1,8 +1,10 @@
 import type { OverlayContext } from '../shell/overlay-context.types';
 import { createAnchorIndex } from './anchor-index.service';
 import { setupCommentWindow } from './comment-window.controller';
+import { createNoteNavigation } from './note-navigation.controller';
 import { createNotesStore } from './notes.store';
 import { NOTES_CSS } from './notes.styles';
+import { mountNotesPanel } from './notes-panel.view';
 import { badgeOf } from './notes-selectors.util';
 import { setupPins } from './pins.controller';
 import { setupThreadWindow } from './thread-window.controller';
@@ -18,6 +20,8 @@ export function setupNotes(ctx: OverlayContext): void {
   const stopComment = setupCommentWindow(ctx, notes, host);
   const thread = setupThreadWindow(ctx, notes, anchors, host);
   const stopPins = setupPins(ctx, notes, anchors, thread.open);
+  const navigation = createNoteNavigation(ctx, notes, anchors, thread);
+  const stopPanel = mountNotesPanel(ctx, notes, anchors, navigation.openNote);
 
   const syncBadge = () => {
     const { notes: all, path } = notes.store.get();
@@ -34,6 +38,8 @@ export function setupNotes(ctx: OverlayContext): void {
   ctx.onDestroy(() => {
     stopMode();
     stopBadge();
+    stopPanel();
+    navigation.destroy();
     stopPins();
     thread.destroy();
     stopComment();

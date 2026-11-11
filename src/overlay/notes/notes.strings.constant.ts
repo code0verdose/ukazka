@@ -92,6 +92,5 @@ export const NOTES_STRINGS = {
   retry: 'Повторить',
   offline: 'Нет связи с сервером',
   elementMissing: 'элемент не найден',
-  rowLabel: (id: number, status: string, text: string) => `Замечание ${id}, ${status}: ${text}`,
   agentAnswer: 'Ответ агента',
 } as const;
