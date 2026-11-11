@@ -1,5 +1,6 @@
 import { componentChain, elementLabel } from '../anchor';
 import type { Box, OverlayContext, Size } from '../shell/overlay-context.types';
+import { displayComponent } from './component-name.util';
 import { type BoxMetrics, readBoxMetrics, sameBox, toBox } from './box-metrics.util';
 import type { ChipContent, HighlightView } from './highlight.view';
 import { INSPECT_STRINGS } from './inspect.strings.constant';
@@ -76,7 +77,7 @@ export function createTracker(
       chipCache = {
         element,
         label: elementLabel(element),
-        component: componentChain(element)[0] ?? null,
+        component: displayComponent(componentChain(element)),
       };
     }
     return { label: chipCache.label, component: chipCache.component, size: formatSize(rect) };
