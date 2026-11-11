@@ -244,6 +244,23 @@ describe('formatNote: hostile values', () => {
     expect(text).toContain('[bot');
   });
 
+  it('prints every attachment path on its own line', () => {
+    const note = baseNote();
+    const first = note.thread[0];
+    if (first) {
+      first.attachments = [
+        { file: '4-1.png', mime: 'image/png', bytes: 1 },
+        { file: '4-2.png', mime: 'image/png', bytes: 1 },
+      ];
+    }
+
+    const rows = lines(formatNote(note, abs));
+
+    expect(rows.some((row) => row.endsWith(abs('4-1.png')))).toBe(true);
+    expect(rows.some((row) => row.trim() === abs('4-2.png'))).toBe(true);
+    expect(rows.join('\n')).not.toContain(`${abs('4-1.png')}${abs('4-2.png')}`);
+  });
+
   it('prints attachment paths without control characters', () => {
     const note = baseNote();
     const first = note.thread[0];

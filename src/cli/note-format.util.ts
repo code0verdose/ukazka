@@ -125,9 +125,9 @@ export function formatNote(note: Note, attachmentPath: (file: string) => string)
   );
   const files = note.thread.flatMap((message) => message.attachments ?? []);
   if (files.length > 0) {
-    rows.push(
-      field('вложения', files.map((attachment) => attachmentPath(attachment.file)).join('\n')),
-    );
+    // One path per line, each cleaned on its own: the line feed between them is ours, not the note's.
+    const paths = files.map((attachment) => line(attachmentPath(attachment.file)));
+    rows.push(field('вложения', paths.join('\n'), true));
   }
   rows.push(`${INDENT}переписка:`);
   for (const message of note.thread) rows.push(describeMessage(message));
