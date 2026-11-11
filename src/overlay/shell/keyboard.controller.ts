@@ -6,6 +6,16 @@ function consume(event: KeyboardEvent): void {
   event.stopImmediatePropagation();
 }
 
+/** True when the nearest ancestor of the event target that declares `data-own-keys` lists the key. */
+function isOwnKey(event: KeyboardEvent): boolean {
+  for (const node of event.composedPath()) {
+    if (!(node instanceof Element)) continue;
+    const own = node.getAttribute('data-own-keys');
+    if (own !== null) return own.split(/\s+/).includes(event.code);
+  }
+  return false;
+}
+
 /**
  * One keydown listener for the whole overlay: the toggle hotkey, Esc handlers and the key
  * bindings modules registered. Keys are matched by `event.code`, so the layout does not matter.
@@ -30,6 +40,7 @@ export function attachKeyboard({ ctx, runEscape }: ContextBundle): void {
     }
 
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isOwnKey(event)) return;
     for (const binding of ctx.keys.list()) {
       if (binding.code !== event.code || (binding.when && !binding.when(state))) continue;
       if (binding.run(event) !== false) {
