@@ -1,4 +1,5 @@
-import { open, stat, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { open, readFile, stat, unlink } from 'node:fs/promises';
 import { UkazkaError } from '../shared';
 
 export interface FileLockOptions {
@@ -26,6 +27,12 @@ async function ageOf(path: string): Promise<number | null> {
   }
 }
 
+/** How far ahead of our clock a file time may be before it counts as a broken clock, not skew. */
+const CLOCK_SKEW_MS = 1000;
+
+/** A file is abandoned when it is older than the limit, or dated well into the future. */
+const isStale = (age: number, staleMs: number) => age < -CLOCK_SKEW_MS || age > staleMs;
+
 /** Takes the right to remove abandoned locks of one note; false when someone else holds it. */
 async function acquireReaper(reaperPath: string, staleMs: number): Promise<boolean> {
   try {
@@ -34,7 +41,9 @@ async function acquireReaper(reaperPath: string, staleMs: number): Promise<boole
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     // A reaper that died mid-removal must not block the note forever.
-    if (((await ageOf(reaperPath)) ?? 0) > staleMs) await unlink(reaperPath).catch(() => undefined);
+    const reaperAge = await ageOf(reaperPath);
+    if (reaperAge !== null && isStale(reaperAge, staleMs))
+      await unlink(reaperPath).catch(() => undefined);
     return false;
   }
 }
@@ -55,7 +64,7 @@ export async function dropIfStale(
 ): Promise<boolean> {
   const firstLook = await ageOf(lockPath);
   if (firstLook === null) return true;
-  if (firstLook <= staleMs) return false;
+  if (!isStale(firstLook, staleMs)) return false;
 
   const reaperPath = `${lockPath}${REAPER_SUFFIX}`;
   if (!(await acquireReaper(reaperPath, staleMs))) return false;
@@ -63,7 +72,7 @@ export async function dropIfStale(
     await beforeRemove?.();
     const secondLook = await ageOf(lockPath);
     if (secondLook === null) return true;
-    if (secondLook <= staleMs) return false;
+    if (!isStale(secondLook, staleMs)) return false;
     await unlink(lockPath).catch((error) => {
       if (!isMissing(error)) throw error;
     });
@@ -84,13 +93,15 @@ export async function withFileLock<T>(
 ): Promise<T> {
   const { timeoutMs = 2000, staleMs = 10_000, retryMs = 25 } = options;
   const lockPath = `${path}.lock`;
+  // Tells this holder's lock file from one that another process put in its place later.
+  const token = randomUUID();
   const deadline = Date.now() + timeoutMs;
 
   for (;;) {
     try {
       const handle = await open(lockPath, 'wx');
       try {
-        await handle.writeFile(JSON.stringify({ pid: process.pid, at: Date.now() }));
+        await handle.writeFile(JSON.stringify({ pid: process.pid, at: Date.now(), token }));
       } catch (writeError) {
         // A lock nobody holds would block the note until it goes stale.
         await unlink(lockPath).catch(() => undefined);
@@ -115,6 +126,21 @@ export async function withFileLock<T>(
   try {
     return await task();
   } finally {
-    await unlink(lockPath).catch(() => undefined);
+    await releaseIfOwn(lockPath, token);
   }
+}
+
+/**
+ * Removes the lock file only while it still carries `token`. A holder whose work outlived the
+ * stale limit may find the lock taken over; deleting it by name would free someone else's lock.
+ */
+async function releaseIfOwn(lockPath: string, token: string): Promise<void> {
+  try {
+    const current = JSON.parse(await readFile(lockPath, 'utf8')) as { token?: unknown };
+    if (current.token !== token) return;
+  } catch {
+    // Missing, unreadable or not ours to judge: nothing of ours is left to remove.
+    return;
+  }
+  await unlink(lockPath).catch(() => undefined);
 }

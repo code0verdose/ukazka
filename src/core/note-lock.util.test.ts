@@ -73,6 +73,63 @@ describe('withFileLock', () => {
     expect(existsSync(lock)).toBe(false);
   });
 
+  it('takes over a lock whose modification time lies in the future', async () => {
+    writeFileSync(lock, '{}');
+    const future = new Date(Date.now() + 3_600_000);
+    utimesSync(lock, future, future);
+
+    const result = await withFileLock(target, async () => 'ok', {
+      staleMs: 10_000,
+      timeoutMs: 1000,
+      retryMs: 5,
+    });
+
+    expect(result).toBe('ok');
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  it('removes a reaper file dated in the future so an abandoned lock can be taken over', async () => {
+    writeFileSync(lock, '{}');
+    writeFileSync(`${lock}.reaper`, '');
+    const old = new Date(Date.now() - 20_000);
+    utimesSync(lock, old, old);
+    const future = new Date(Date.now() + 3_600_000);
+    utimesSync(`${lock}.reaper`, future, future);
+
+    const result = await withFileLock(target, async () => 'ok', {
+      staleMs: 10_000,
+      timeoutMs: 1000,
+      retryMs: 5,
+    });
+
+    expect(result).toBe('ok');
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('leaves alone a lock that is no longer its own when the work ends', async () => {
+    // The work ran longer than the stale limit, so another process took the lock over.
+    const foreign = JSON.stringify({ pid: 1, at: 1, token: 'someone else' });
+
+    await withFileLock(target, async () => {
+      rmSync(lock);
+      writeFileSync(lock, foreign);
+    });
+
+    expect(readFileSync(lock, 'utf8')).toBe(foreign);
+  });
+
+  it('puts an owner token into the lock file and still removes its own lock', async () => {
+    let token: unknown;
+
+    await withFileLock(target, async () => {
+      token = JSON.parse(readFileSync(lock, 'utf8')).token;
+    });
+
+    expect(typeof token).toBe('string');
+    expect((token as string).length).toBeGreaterThan(8);
+    expect(existsSync(lock)).toBe(false);
+  });
+
   describe('dropIfStale', () => {
     const makeStale = () => {
       writeFileSync(lock, JSON.stringify({ owner: 'dead' }));
