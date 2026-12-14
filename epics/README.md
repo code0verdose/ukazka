@@ -10,7 +10,7 @@
 | EPIC-004 | Замечания: комментарий, пины, проверка, история | 🟢 done | M1 | 5/5 |
 | EPIC-005 | Привязка к исходникам и подключение к Vite | 🟢 done | M1 | 3/3 |
 | EPIC-006 | Команда для Claude и Codex | 🟡 in-progress | M1 | 1/3 |
-| EPIC-007 | Next.js, Astro и установка в живые проекты | 🟡 in-progress | M2 | 0/3 |
+| EPIC-007 | Next.js, Astro и установка в живые проекты | 🟡 in-progress | M2 | 0/4 |
 | EPIC-008 | Браузерное расширение | ⚫ backlog | M3 | 0/5 |
 
 _Эпиков: 8. Статусы: backlog → ready → in-progress → review → done; blocked — флаг._

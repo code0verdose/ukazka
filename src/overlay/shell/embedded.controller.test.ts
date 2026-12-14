@@ -145,3 +145,41 @@ describe('main entry', () => {
     expect(hosts()).toHaveLength(0);
   });
 });
+
+it('captures Astro positions before the dev toolbar removes them', () => {
+  const el = document.createElement('main');
+  el.setAttribute('data-astro-source-file', '/repo/src/index.astro');
+  el.setAttribute('data-astro-source-loc', '4:8');
+  document.body.append(el);
+  startEmbedded(scriptTag({ 'data-astro-root': '/repo' }));
+  expect(el.getAttribute('data-uk-src')).toBe('src/index.astro:4:8');
+  el.remove();
+});
+
+it('handles Astro navigation without overwriting markers or accepting outside paths', () => {
+  startEmbedded(scriptTag({ 'data-astro-root': '/repo/' }));
+  const group = document.createElement('div');
+  document.body.append(group);
+  const elements = [
+    'src/new.astro',
+    '/other/src/external.astro',
+    '/repo/invalid.astro',
+    '/repo/existing.astro',
+  ].map((file) => {
+    const el = document.createElement('p');
+    el.dataset.astroSourceFile = file;
+    el.dataset.astroSourceLoc = '1:2';
+    group.append(el);
+    return el;
+  });
+  elements[2]?.setAttribute('data-astro-source-loc', 'invalid');
+  elements[3]?.setAttribute('data-uk-src', 'src/original.tsx:3:2');
+  document.dispatchEvent(new Event('astro:after-swap'));
+  expect(elements.map((el) => el.dataset.ukSrc)).toEqual([
+    'src/new.astro:1:2',
+    undefined,
+    undefined,
+    'src/original.tsx:3:2',
+  ]);
+  group.remove();
+});

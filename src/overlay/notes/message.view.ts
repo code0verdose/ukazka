@@ -28,6 +28,7 @@ export function createMessageView(message: Message, transport: NotesTransport): 
         { class: 'msg-images' },
         message.attachments.map((attachment, index) => {
           const image = h('img', {
+            crossorigin: 'anonymous',
             src: transport.attachmentUrl(attachment.file),
             alt: NOTES_STRINGS.imageAlt(index + 1),
             loading: 'lazy',

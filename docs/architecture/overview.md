@@ -38,6 +38,7 @@ updated: 2026-11-11
 | `src/core` | node | Хранилище, обработчик HTTP, поток событий, отдельный сервер, поиск корня проекта |
 | `src/cli` | node | Команды для агента и для разработчика |
 | `src/transform` | node | Преобразование JSX: расстановка `data-uk-src` |
+| `src/next` | node | Правила dev-сборки Next.js и общий загрузчик Turbopack и webpack |
 | `src/vite` | node (dev-сервер) | Плагин Vite: преобразование, обработчик, подключение оверлея |
 | `src/agent` | node | Тексты команды для Claude и Codex, установка их в проект |
 | `src/overlay` | браузер | Весь интерфейс: основа, инспектор, якорь, слои, замечания, транспорты |
@@ -207,6 +208,9 @@ ukazka init    [--claude] [--codex] [--global]
 
 ## 7. Привязка к исходникам
 
+[ADR-0005](adr/0005-next-and-standalone.md) и [инструкции подключения](../runbooks/frameworks.md)
+описывают загрузчик Next.js, обработку Vue и Svelte через компиляторы приложения и сохранение координат Astro.
+
 - Преобразование `src/transform/jsx-source.transform.ts` разбирает файл настоящим парсером
   (`@babel/parser`), вставки делает через `magic-string` с картой исходников. Регулярками JSX не режем.
 - Атрибут получают только элементы-хосты (имя тега со строчной буквы). Компоненты (`<Card>`),
@@ -320,11 +324,11 @@ interface NotesTransport {
 ## 10. Сборка и пакет
 
 - Сборка — `scripts/build.mjs` на esbuild. Выход плоский, в `dist/`:
-  `index.js` (ядро), `vite.js` (плагин), `cli.js` (с shebang), `overlay.js` (IIFE, минифицирован).
+  `next.js` и `next-loader.cjs` (Next.js), `index.js` (ядро), `vite.js` (плагин), `cli.js` (с shebang), `overlay.js` (IIFE, минифицирован).
   Типы — `tsc --emitDeclarationOnly` в `dist/types/`.
 - `@babel/parser` и `magic-string` вшиваются в бандл: у пакета ноль рантайм-зависимостей.
 - Обработчик находит оверлей как `overlay.js` рядом с собой; в тестах путь передаётся параметром.
-- Точки входа пакета: `ukazka` (ядро), `ukazka/vite` (плагин), бинарь `ukazka`.
+- Точки входа пакета: `ukazka` (ядро), `ukazka/vite` (плагин), `ukazka/next` (Next.js), бинарь `ukazka`.
 
 ## 11. Тесты
 

@@ -6,8 +6,11 @@ import { defaultOverlayFile } from '../core/overlay-file.util';
 import { findProjectRoot } from '../core/project-root.util';
 import { API_PREFIX, STORAGE_DIR } from '../shared';
 import { addJsxSource } from '../transform';
+import { addTemplateSource } from '../transform/template-source.transform';
 
 export interface UkazkaViteOptions {
+  /** Only mark sources. Use with standalone HTTP in SSR frameworks. */
+  sourceOnly?: boolean;
   /** Project root. Defaults to the nearest directory with `.git` above the Vite root. */
   root?: string;
   /** Accent color of the overlay, any CSS color. */
@@ -54,7 +57,7 @@ export function ukazka(options: UkazkaViteOptions = {}): Plugin {
   let root = options.root;
   let announced = false;
 
-  return {
+  const plugin: Plugin = {
     name: 'ukazka',
     apply: 'serve',
     enforce: 'pre',
@@ -104,7 +107,18 @@ export function ukazka(options: UkazkaViteOptions = {}): Plugin {
     transform(code, id) {
       if (id.startsWith('\0')) return null;
       const file = stripQuery(id);
-      if (!JSX_FILE_PATTERN.test(file) || NODE_MODULES_PATTERN.test(file)) return null;
+      if (NODE_MODULES_PATTERN.test(file)) return null;
+      if (/\.(vue|svelte)$/.test(file)) {
+        if (file !== id || (!file.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(file))) return null;
+        return addTemplateSource(
+          code,
+          file,
+          relative(root ?? findProjectRoot(process.cwd()), file)
+            .split(sep)
+            .join('/'),
+        );
+      }
+      if (!JSX_FILE_PATTERN.test(file)) return null;
 
       const projectRoot = root ?? findProjectRoot(process.cwd());
       const result = addJsxSource(code, {
@@ -127,4 +141,9 @@ export function ukazka(options: UkazkaViteOptions = {}): Plugin {
       return [script];
     },
   };
+  if (options.sourceOnly) {
+    delete plugin.configureServer;
+    delete plugin.transformIndexHtml;
+  }
+  return plugin;
 }

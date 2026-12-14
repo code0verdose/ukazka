@@ -1,4 +1,11 @@
-import { API_PREFIX, HOST_TAG, LOCAL_HOSTNAME_PATTERN } from '../../shared';
+import {
+  API_PREFIX,
+  HOST_TAG,
+  isSafeSourcePath,
+  LOCAL_HOSTNAME_PATTERN,
+  SOURCE_ATTR,
+} from '../../shared';
+import { readSource } from '../anchor';
 import { createHttpTransport } from '../transport';
 import { boot } from './boot.controller';
 import { parseIdleOpacity } from './idle-opacity.util';
@@ -26,6 +33,26 @@ export function startEmbedded(script: HTMLScriptElement | null): void {
   if (flagged[BOOT_FLAG] || document.querySelector(HOST_TAG)) return;
   flagged[BOOT_FLAG] = true;
 
+  // Astro's dev toolbar removes its annotations after parsing.
+  const astroRoot = script?.dataset.astroRoot;
+  if (astroRoot) {
+    const prefix = `${astroRoot.replaceAll('\\', '/').replace(/\/$/, '')}/`;
+    const capture = () => {
+      for (const element of document.querySelectorAll(
+        '[data-astro-source-file][data-astro-source-loc]',
+      )) {
+        if (element.hasAttribute(SOURCE_ATTR)) continue;
+        const source = readSource(element);
+        if (!source) continue;
+        const path = source.file.replaceAll('\\', '/');
+        const file = path.startsWith(prefix) ? path.slice(prefix.length) : path;
+        if (isSafeSourcePath(file))
+          element.setAttribute(SOURCE_ATTR, `${file}:${source.line}:${source.column}`);
+      }
+    };
+    capture();
+    document.addEventListener('astro:after-swap', capture);
+  }
   const run = () => {
     boot({
       transport: createHttpTransport(handlerBase(script)),

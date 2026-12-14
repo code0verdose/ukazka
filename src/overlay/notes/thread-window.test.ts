@@ -126,6 +126,9 @@ describe('content', () => {
     );
     expect(items[0]?.querySelectorAll('.msg-text img')).toHaveLength(0);
     expect(items[0]?.querySelector('.msg-images img')?.getAttribute('src')).toBe('/att/1-1.png');
+    expect(items[0]?.querySelector('.msg-images img')?.getAttribute('crossorigin')).toBe(
+      'anonymous',
+    );
     expect(items[0]?.querySelector('time')?.getAttribute('datetime')).toBe(
       '2026-11-11T10:00:00.000Z',
     );

@@ -323,3 +323,57 @@ describe('ukazka plugin: dev server', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('framework templates', () => {
+  const root = process.cwd();
+  const transform = ukazka({ root }).transform as TransformFn;
+  it.each([
+    [
+      'Card.vue',
+      '<script setup>const x="<p>"</script>\n<template>\n  <main><Card/><span v-if="x">Hi</span></main>\n</template>',
+    ],
+    [
+      'Card.svelte',
+      '<script>const x="<p>"</script>\n{#if x}\n  <main><Card/><span>Hi</span></main>\n{/if}',
+    ],
+  ])('marks native elements in %s using positions in the entire file', (file, code) => {
+    const id = join(root, file);
+    const result = transform(code, id);
+    expect(result?.code).toContain(`<main data-uk-src="${file}:3:3"`);
+    expect(result?.code.match(/data-uk-src/g)).toHaveLength(2);
+    expect(result?.code).toContain('<Card/>');
+    expect(result?.map).toMatchObject({ sources: [file] });
+    expect(transform(result?.code ?? '', id)).toBeNull();
+    expect(transform(code, `${id}?type=template`)).toBeNull();
+    expect(transform('<div', id)).toBeNull();
+  });
+  it('leaves HTTP and injection to the host in source-only mode', () => {
+    const plugin = ukazka({ sourceOnly: true });
+    expect(plugin.configureServer).toBeUndefined();
+    expect(plugin.transformIndexHtml).toBeUndefined();
+  });
+});
+
+describe('template boundaries', () => {
+  const transform = ukazka().transform as TransformFn;
+  const root = process.cwd();
+  it('ignores relative and out-of-project ids', () => {
+    const code = '<template><div/></template>';
+    expect(transform(code, 'Card.vue')).toBeNull();
+    expect(transform(code, join(root, '..', 'Card.vue'))).toBeNull();
+  });
+  it('skips preprocessors and external templates', () => {
+    const id = join(root, 'Other.vue');
+    expect(transform('<template lang="pug">p hello</template>', id)).toBeNull();
+    expect(transform('<template src="./other.html"/>', id)).toBeNull();
+  });
+  it.each([
+    ['Panel.vue', '<template lang="html"><title>Panel</title><svg><path/></svg></template>'],
+    ['Panel.svelte', '<svelte:head><title>Panel</title></svelte:head><svg><path/></svg>'],
+  ])('marks the svg root only in %s', (file, code) => {
+    const result = transform(code, join(root, file));
+    expect(result?.code).toContain('<svg data-uk-src=');
+    expect(result?.code).toContain('<path/>');
+    expect(result?.code.match(/data-uk-src/g)).toHaveLength(1);
+  });
+});

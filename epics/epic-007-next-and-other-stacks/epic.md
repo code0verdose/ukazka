@@ -17,7 +17,8 @@ created: 2026-11-11
 - **In:** загрузчик для Next.js (Turbopack и webpack) на том же преобразовании; подключение оверлея
   и запуск обработчика в dev; чтение атрибутов Astro; подключение одним тегом `<script>` к
   отдельному серверу; проверенный способ установки из приватного репозитория.
-- **Out:** Vue, Svelte, Solid — отдельные преобразования по запросу.
+- **In:** точные позиции в шаблонах Vue, Nuxt, Svelte и SvelteKit.
+- **Out:** специализированное преобразование Solid.
 
 ## Acceptance (эпик выполнен, когда)
 - В dev-режиме Next.js 16 у элементов есть место в коде, полный круг замечания проходит.
@@ -34,3 +35,4 @@ created: 2026-11-11
 - [ ] [STORY-007-01 — Next.js: загрузчик и подключение](stories/story-007-01-next-loader.md)
 - [ ] [STORY-007-02 — Astro и подключение одним скриптом](stories/story-007-02-astro-and-script-tag.md)
 - [ ] [STORY-007-03 — Установка в живые проекты](stories/story-007-03-install-in-real-projects.md)
+- [ ] [STORY-007-04 — Vue, Nuxt, Svelte и SvelteKit](stories/story-007-04-framework-templates.md)

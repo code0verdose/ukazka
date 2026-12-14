@@ -16,6 +16,10 @@
       "types": "./dist/types/core/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./next": {
+      "types": "./dist/types/next/index.d.ts",
+      "default": "./dist/next.js"
+    },
     "./vite": {
       "types": "./dist/types/vite/index.d.ts",
       "default": "./dist/vite.js"
@@ -53,8 +57,10 @@
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
     "magic-string": "^1.4.5",
+    "svelte": "5.61.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.7",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "vue": "3.5.47"
   }
 }

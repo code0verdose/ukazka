@@ -9,7 +9,12 @@ const define = { __UKAZKA_VERSION__: JSON.stringify(pkg.version) };
 
 /** @type {import('esbuild').BuildOptions} */
 const nodeBundle = {
-  entryPoints: { index: 'src/core/index.ts', vite: 'src/vite/index.ts', cli: 'src/cli/cli.ts' },
+  entryPoints: {
+    index: 'src/core/index.ts',
+    vite: 'src/vite/index.ts',
+    next: 'src/next/index.ts',
+    cli: 'src/cli/cli.ts',
+  },
   outdir: 'dist',
   bundle: true,
   platform: 'node',
@@ -19,6 +24,15 @@ const nodeBundle = {
   metafile: true,
   define,
   logLevel: 'info',
+};
+
+/** @type {import('esbuild').BuildOptions} */
+const loaderBundle = {
+  ...nodeBundle,
+  entryPoints: { 'next-loader': 'src/next/source.loader.ts' },
+  format: 'cjs',
+  outExtension: { '.js': '.cjs' },
+  footer: { js: 'module.exports = module.exports.sourceLoader;' },
 };
 
 /** @type {import('esbuild').BuildOptions} */
@@ -68,11 +82,15 @@ async function writeNotices(metafiles) {
 }
 
 if (watch) {
-  const contexts = await Promise.all([context(nodeBundle), context(overlayBundle)]);
+  const contexts = await Promise.all([
+    context(nodeBundle),
+    context(loaderBundle),
+    context(overlayBundle),
+  ]);
   await Promise.all(contexts.map((ctx) => ctx.watch()));
 } else {
   await rm(new URL('../dist', import.meta.url), { recursive: true, force: true });
-  const results = await Promise.all([build(nodeBundle), build(overlayBundle)]);
+  const results = await Promise.all([build(nodeBundle), build(loaderBundle), build(overlayBundle)]);
   await writeNotices(results.map((result) => result.metafile));
   await chmod(new URL('../dist/cli.js', import.meta.url), 0o755);
 }
