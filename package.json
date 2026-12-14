@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Dev-only UI inspector that turns on-page remarks into tasks for coding agents",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=20"
